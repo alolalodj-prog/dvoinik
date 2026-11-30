@@ -2,6 +2,10 @@
 //
 //   FIREFOX_BIN=/путь/к/firefox GECKODRIVER=/путь/к/geckodriver node tests/firefox/smoke.mjs
 //
+//   DVOINIK_EXT=папка   проверить распакованный архив для магазина, а не папку extension
+//   REAL_LISTS=1        ещё и скачать настоящие списки подделок с сервера
+//                       (единственная проверка, которая выходит в интернет)
+//
 // Нужны сам Firefox и geckodriver (https://github.com/mozilla/geckodriver).
 // Как и в тестах для Chromium, все «сайты» — выдуманные имена в зоне
 // .example, направленные на 127.0.0.1, где отвечает пустая страница.
@@ -80,7 +84,7 @@ try {
   const s = `/session/${session}`;
   console.log('Firefox', created.capabilities.browserVersion);
 
-  await wd('POST', `${s}/moz/addon/install`, { path: join(ROOT, 'extension'), temporary: true });
+  await wd('POST', `${s}/moz/addon/install`, { path: process.env.DVOINIK_EXT || join(ROOT, 'extension'), temporary: true });
   await sleep(1500); // фоновый скрипт читает списки
 
   const go = (url) => wd('POST', `${s}/url`, { url }).catch(() => {}); // переход на подделку обрывается
@@ -191,6 +195,22 @@ try {
     assert.equal(await js('return document.querySelector("#auto-update").disabled'), false);
     assert.equal(await js('return document.querySelector("#auto-update").checked'), true);
   });
+
+  if (process.env.REAL_LISTS) {
+    await check('списки подделок скачиваются с настоящего сервера', async () => {
+      await go(`${extBase}/options.html`);
+      await ready();
+      for (let i = 0; i < 40 && !(await js('return !!document.querySelector("#list-status[data-count]")')); i++) await sleep(100);
+      const before = Number(await js('return document.querySelector("#list-status").dataset.count'));
+      await click('#update-now');
+      for (let i = 0; i < 300 && !(await js('return document.documentElement.dataset.updated === "1"')); i++) await sleep(100);
+      assert.equal(await js('return document.documentElement.dataset.updated'), '1', 'проверка обновления завершилась');
+      assert.equal(await js('return document.querySelector("#update-result").dataset.error'), '', 'ошибок нет');
+      const after = Number(await js('return document.querySelector("#list-status").dataset.count'));
+      assert.ok(after > before, `записей стало больше: ${before} -> ${after}`);
+      console.log(`    записей в списке: ${before} -> ${after}`);
+    });
+  }
 
   await check('окошко расширения открывается как страница', async () => {
     await go(`${extBase}/popup.html`);

@@ -1,6 +1,6 @@
 {
   "name": "dvoinik",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Browser extension that stops look-alike sites pretending to be Telegram, Fragment, Steam or Discord",
   "license": "MIT",
@@ -9,6 +9,8 @@
     "test": "node --test tests/unit/*.test.js",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.js",
     "test:firefox": "node tests/firefox/smoke.mjs",
+    "package": "node tools/make-package.mjs",
+    "test:package": "node tools/test-package.mjs",
     "scan": "node tools/scan-list.mjs"
   },
   "devDependencies": {

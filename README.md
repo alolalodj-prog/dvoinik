@@ -85,7 +85,7 @@ My Wallet (бывший MyTonWallet), Gram Wallet, Tonhub, Steam, Discord.
 Firefox: `about:debugging` → «Этот Firefox» → «Загрузить временное дополнение» →
 файл `extension/manifest.json`. Расширение проверено в Firefox 161: подделка,
 вопрос, «Всё равно остаться», запись с @, настройки
-(`tests/firefox/smoke.mjs`; нужны сам Firefox и geckodriver).
+(`tests/firefox/smoke.mjs`; нужны сам Firefox и geckodriver). Нужен Firefox 140 или новее.
 
 ## Разрешения
 

@@ -83,7 +83,7 @@ The `.example` zone is reserved, no such sites exist.
 Firefox: `about:debugging` → “This Firefox” → “Load Temporary Add-on” →
 `extension/manifest.json`. The extension was checked in Firefox 161: fake,
 question, “Stay anyway”, the @ form, settings (`tests/firefox/smoke.mjs`;
-needs Firefox itself and geckodriver).
+needs Firefox itself and geckodriver). Firefox 140 or later is required.
 
 ## Permissions
 

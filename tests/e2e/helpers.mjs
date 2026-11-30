@@ -13,7 +13,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const EXTENSION = join(ROOT, 'extension');
+// DVOINIK_EXT — проверить не папку extension, а распакованный архив для магазина.
+export const EXTENSION = process.env.DVOINIK_EXT || join(ROOT, 'extension');
 const TEST_BROWSER_ID = 'com.google.chrome.for.testing';
 
 export async function startBrowser({ lang = 'ru', colorScheme = 'light', extensionDir = EXTENSION } = {}) {

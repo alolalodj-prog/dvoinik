@@ -123,3 +123,45 @@ test('данные под GPL не лежат в расширении; у ска
   assert.match(workflow, /cp licenses\/GPL-3\.0\.txt out\/LICENSE-GPL-3\.0\.txt/);
   for (const f of readdirSync(join(EXT, 'data'))) assert.doesNotMatch(f, /gpl/i, f);
 });
+
+test('архивы для магазинов: только нужные файлы, одинаковые при повторной сборке, манифест под свой браузер', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { createHash } = await import('node:crypto');
+  const build = () => {
+    execFileSync(process.execPath, [join(ROOT, 'tools', 'make-package.mjs')], { stdio: 'ignore' });
+    return ['chromium', 'firefox'].map((target) => {
+      const file = join(ROOT, 'dist', `dvoinik-${manifest.version}-${target}.zip`);
+      return { target, file, sum: createHash('sha256').update(readFileSync(file)).digest('hex') };
+    });
+  };
+  const first = build();
+  const second = build();
+  assert.deepEqual(first.map((x) => x.sum), second.map((x) => x.sum));
+  for (const { target, file } of first) {
+    const names = execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).trim().split('\n');
+    assert.ok(names.includes('manifest.json'), 'манифест лежит в корне архива');
+    assert.deepEqual(names, [...names].sort(), 'файлы по алфавиту');
+    for (const n of names) assert.doesNotMatch(n, /(^|\/)\.|\.map$|\.md$|node_modules|gpl/i, n);
+    const m = JSON.parse(execFileSync('unzip', ['-p', file, 'manifest.json'], { encoding: 'utf8' }));
+    assert.deepEqual(m.permissions, manifest.permissions);
+    assert.equal(m.update_url, undefined);
+    if (target === 'chromium') {
+      assert.equal(m.browser_specific_settings, undefined);
+      assert.deepEqual(Object.keys(m.background).sort(), ['service_worker', 'type']);
+    } else {
+      assert.match(m.browser_specific_settings.gecko.id, /^[a-zA-Z0-9-._]*@[a-zA-Z0-9-._]+$/);
+      assert.deepEqual(m.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
+      assert.deepEqual(Object.keys(m.background).sort(), ['scripts', 'type']);
+    }
+  }
+});
+
+test('название и описание укладываются в ограничения магазинов', () => {
+  for (const lang of ['ru', 'en']) {
+    const m = JSON.parse(read(`_locales/${lang}/messages.json`));
+    assert.ok([...m.extName.message].length <= 45, `${lang}: название до 45 знаков`);
+    assert.ok([...m.extShortName.message].length <= 12, `${lang}: короткое название до 12 знаков`);
+    assert.ok([...m.extDescription.message].length <= 132, `${lang}: описание до 132 знаков`);
+    assert.doesNotMatch(m.extName.message, /telegram|steam|discord|fragment|chrome|firefox|edge/i, 'в названии нет чужих названий');
+  }
+});
