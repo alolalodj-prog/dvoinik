@@ -1,8 +1,8 @@
 // Обновление списка подделок — в настоящем Chromium, на локальном сервере.
 //
-// В репозитории адрес списка пустой (обновление выключено). Для теста
-// делается временная копия расширения, в которой адрес указывает на
-// 127.0.0.1. Наружу не уходит ни один запрос.
+// Для теста делается временная копия расширения, в которой адрес списков
+// указывает на 127.0.0.1 вместо настоящего сервера. Наружу не уходит ни
+// один запрос.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -74,7 +74,7 @@ before(async () => {
   copy = mkdtempSync(join(tmpdir(), 'dvoinik-update-'));
   cpSync(EXTENSION, copy, { recursive: true });
   const config = readFileSync(join(copy, 'config.js'), 'utf8')
-    .replace("LIST_BASE_URL = ''", `LIST_BASE_URL = '${origin}/lists/'`);
+    .replace(/LIST_BASE_URL = '[^']*'/, `LIST_BASE_URL = '${origin}/lists/'`);
   assert.ok(config.includes(origin));
   writeFileSync(join(copy, 'config.js'), config);
   const manifest = JSON.parse(readFileSync(join(copy, 'manifest.json'), 'utf8'));

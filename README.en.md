@@ -65,14 +65,16 @@ Dvoinik is an extra check, not a substitute for attention and two-step verificat
 
 ## Install
 
-From source, in Chrome, Yandex Browser, Edge, Brave:
+From the archive, in Chrome, Yandex Browser, Edge, Brave (no git needed):
 
-1. Download the repository.
+1. Download `dvoinik-extension-….zip` from the [releases page](https://github.com/alolalodj-prog/dvoinik/releases/latest) and unpack it into a folder you will keep.
 2. Open `chrome://extensions`.
 3. Turn on “Developer mode”.
-4. Click “Load unpacked” and choose the `extension` folder.
+4. Click “Load unpacked” and choose the unpacked `extension` folder.
 
-There is no build step: the `extension` folder is the extension.
+From source it is the same, except you download the repository and choose its `extension` folder. There is no build step: that folder is the extension.
+
+Dvoinik is not in the extension stores yet. An extension loaded from a folder does not update itself: get new versions from the releases page. The lists of fakes update on their own.
 
 A risk-free check: type `http://telegram-login.example/` into the address bar and
 the warning appears; `http://discord.example/` gives the question.

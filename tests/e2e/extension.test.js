@@ -357,16 +357,32 @@ test('расширение само никуда не обращается', asy
   assert.ok(requests.length > 20);
 });
 
-test('обновление списка в этой сборке выключено: адрес пустой, будильника нет', async () => {
+test('обновление списков включено: расписание заведено, адреса — два файла на одном сервере', async () => {
+  // В тестовом браузере все имена направлены на 127.0.0.1, так что до
+  // настоящего сервера запрос дойти не может; да и первая проверка
+  // назначается не раньше чем через минуту после установки.
   const options = await b.context.newPage();
   await options.goto(b.ext('options.html'));
   await options.waitForSelector('#list-status[data-count]');
-  assert.equal(await options.locator('#auto-update').isDisabled(), true);
-  assert.equal(await options.locator('#auto-update').isChecked(), false);
-  assert.match(await options.locator('#auto-update-hint').textContent(), /не выходит в сеть совсем/);
-  assert.equal(await options.locator('#update-now').isVisible(), false);
+  assert.equal(await options.locator('#auto-update').isDisabled(), false);
+  assert.equal(await options.locator('#auto-update').isChecked(), true);
+  assert.match(
+    await options.locator('#auto-update-hint').textContent(),
+    /одни и те же для всех: https:\/\/raw\.githubusercontent\.com\/[^ ]+\/blocklist\/blocklist\.txt, https:\/\/raw\.githubusercontent\.com\/[^ ]+\/blocklist\/blocklist-gpl\.txt\./,
+  );
   assert.match(await options.locator('#list-status').textContent(), /^Список обновлён: .*20\d\d.*, записей: \d+\.$/);
+  const alarm = await b.worker.evaluate(() => chrome.alarms.get('list-update'));
+  assert.equal(alarm.periodInMinutes, 360);
+  assert.ok(alarm.scheduledTime - Date.now() > 30 * 1000, 'первая проверка — не сразу после установки');
+  // Выключили — будильника нет.
+  await options.locator('#auto-update').uncheck();
+  await eventually(async () => {
+    assert.deepEqual(await b.worker.evaluate(() => chrome.alarms.getAll()), []);
+  });
   assert.deepEqual(await options.evaluate(() => chrome.runtime.sendMessage('update-now')), { ok: false, error: 'off' });
-  assert.deepEqual(await b.worker.evaluate(() => chrome.alarms.getAll()), []);
+  await options.locator('#auto-update').check();
+  await eventually(async () => {
+    assert.ok(await b.worker.evaluate(() => chrome.alarms.get('list-update')));
+  });
   await options.close();
 });

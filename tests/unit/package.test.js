@@ -25,6 +25,7 @@ test('обновление списков: адрес сервера — одн�
   assert.equal(typeof LIST_BASE_URL, 'string');
   assert.deepEqual(LIST_FILES, ['blocklist.txt', 'blocklist-gpl.txt']);
   assert.ok(UPDATE_EVERY_HOURS >= 1);
+  assert.equal((read('config.js').match(/https?:\/\//g) || []).length, LIST_BASE_URL === '' ? 0 : 1, 'в config.js ровно один адрес');
   if (LIST_BASE_URL !== '') {
     const u = new URL(LIST_BASE_URL);
     assert.equal(u.protocol, 'https:');
@@ -84,7 +85,9 @@ test('в коде расширения одно место обращения в
   const network = [];
   for (const f of sources) {
     const text = read(f);
-    assert.doesNotMatch(text, /https?:\/\/(?!publicsuffix\.org|mozilla\.org|\$\{)/, `${f}: адрес в коде`);
+    // Единственный адрес в коде — папка со списками в config.js.
+    const allowed = f === 'config.js' ? '|raw\\.githubusercontent\\.com\\/' : '';
+    assert.doesNotMatch(text, new RegExp(`https?:\\/\\/(?!publicsuffix\\.org|mozilla\\.org|\\$\\{${allowed})`), `${f}: адрес в коде`);
     assert.doesNotMatch(text, /\beval\(|new Function\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|\bimport\(/, f);
     for (const m of text.matchAll(/fetch\(([^,)]*)/g)) {
       // Чтение собственных файлов расширения — не сеть.

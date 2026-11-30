@@ -110,7 +110,7 @@ for (const lang of ['ru', 'en']) {
   const copy = mkdtempSync(join(tmpdir(), 'dvoinik-shots-'));
   cpSync(EXTENSION, copy, { recursive: true });
   const config = readFileSync(join(copy, 'config.js'), 'utf8').replace(
-    "LIST_BASE_URL = ''",
+    /LIST_BASE_URL = '[^']*'/,
     "LIST_BASE_URL = 'https://raw.githubusercontent.com/example/dvoinik/blocklist/'",
   );
   writeFileSync(join(copy, 'config.js'), config);

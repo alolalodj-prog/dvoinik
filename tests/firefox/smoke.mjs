@@ -182,13 +182,14 @@ try {
     assert.equal(await text('#fake'), 'steamcommunity.com@plain-blog.example');
   });
 
-  await check('настройки: доверенный сайт виден, обновление выключено', async () => {
+  await check('настройки: доверенный сайт виден, обновление списков включено', async () => {
     await go(`${extBase}/options.html`);
     await ready();
     for (let i = 0; i < 40 && !(await js('return !!document.querySelector("#list-status[data-count]")')); i++) await sleep(100);
     assert.equal(await text('#trusted li span'), 'discord.example');
     assert.match(await text('#list-status'), /^List updated: .*entries: \d+\.$/);
-    assert.equal(await js('return document.querySelector("#auto-update").disabled'), true);
+    assert.equal(await js('return document.querySelector("#auto-update").disabled'), false);
+    assert.equal(await js('return document.querySelector("#auto-update").checked'), true);
   });
 
   await check('окошко расширения открывается как страница', async () => {
