@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { domainToASCII } from 'node:url';
 import { loadDetector, ROOT, readData } from '../../tools/lib/load-detector.mjs';
 import { createDetector, editDistance } from '../../extension/core/detect.js';
-import { skeleton } from '../../extension/core/confusables.js';
+import { skeleton, CHAR_MAP, SEQUENCES } from '../../extension/core/confusables.js';
 import { diffAddress } from '../../extension/core/diff.js';
 
 // Список известных подделок здесь выключен: проверяем сами правила.
@@ -23,7 +23,7 @@ for (const [rule, groups] of Object.entries(fakes)) {
       test(`подделка [${rule}] ${host} -> ${level}`, () => {
         const v = det.classify(host);
         assert.equal(v.level, level, JSON.stringify(v));
-        assert.ok(v.brandId && v.official && v.main, 'должно быть понятно, чем сайт притворяется');
+        assert.ok(v.brandId && v.official && v.open, 'должно быть понятно, чем сайт притворяется');
         caught++;
         // Тот же адрес в виде xn-- (так его отдаёт браузер) даёт тот же вердикт.
         const ascii = domainToASCII(host);
@@ -41,6 +41,9 @@ test('правило срабатывает то, которое ожидает�
   assert.equal(reason('telegram-login.com'), 'combo');
   assert.equal(reason('steamcommunity.xyz'), 'other-tld');
   assert.equal(reason('steamcommunity.trade-offers.xyz'), 'subdomain');
+  assert.equal(reason('steam-community.com'), 'split');
+  assert.equal(reason('telegram-e.pro'), 'junk');
+  assert.equal(reason('telegramzone.pages.dev'), 'hosting');
   assert.equal(det.classify('telegram-login.com').lure, 'login');
   assert.equal(det.classify('fragment.com.gift-claim.xyz').domain, 'gift-claim.xyz');
 });
@@ -99,6 +102,7 @@ test('список известных подделок', () => {
     pslText: readData('public_suffix_list.dat'),
     sites: JSON.parse(readData('sites.json')),
     lures: JSON.parse(readData('lures.json')),
+    zones: JSON.parse(readData('zones.json')),
     blocklistText: '# комментарий\nmy-telegram-chat.example\nplain-scam.example\nevil.example-host.net\n',
   });
   // Без списка этот адрес не тронули бы: рядом с именем постороннее слово.
@@ -118,6 +122,7 @@ test('список известных подделок', () => {
     pslText: readData('public_suffix_list.dat'),
     sites: JSON.parse(readData('sites.json')),
     lures: JSON.parse(readData('lures.json')),
+    zones: JSON.parse(readData('zones.json')),
     blocklistText: 'telegram.org\nsteamdb.info\ndiscord.me\n',
   });
   assert.equal(d2.classify('telegram.org').level, 'genuine');
@@ -142,9 +147,8 @@ test('список сайтов оформлен правильно', () => {
     assert.match(b.id, /^[a-z0-9-]+$/);
     assert.ok(b.name && b.domains.length > 0, b.id);
     assert.ok(b.sources?.length > 0, `${b.id}: нужны источники`);
-    const main = new URL(b.main);
-    assert.equal(main.protocol, 'https:');
-    assert.equal(det.classify(main.hostname).brandId, b.id, `${b.id}: main должен вести на свой адрес`);
+    assert.match(b.type, /^(telegram|fragment|wallet|steam|discord|other)$/, `${b.id}: тип сайта`);
+    assert.doesNotMatch(b.name, /[а-яё]/i, `${b.id}: в названии не должно быть русских слов`);
     for (const d of [...b.domains, ...(b.related || [])]) {
       assert.match(d, /^[a-z0-9.-]+$/, d);
       assert.ok(!seen.has(d), `повтор: ${d}`);
@@ -154,6 +158,74 @@ test('список сайтов оформлен правильно', () => {
     for (const w of [...(b.names || []), ...(b.weak_names || []), ...(b.lures || [])]) {
       assert.match(w, /^[a-z0-9]+$/, w);
     }
+  }
+});
+
+test('похожие знаки: любая подмена любой буквы в любом имени — красный', () => {
+  // Конечная буква, к которой приводится знак (і -> i -> l).
+  const final = (ch) => skeleton(ch);
+  const keys = Object.keys(CHAR_MAP);
+  let checked = 0;
+  const check = (fake, name, kind) => {
+    const ascii = /^[\x00-\x7f]+$/.test(fake);
+    // Короткое слабое имя из одних латинских букв (stearn) не трогаем:
+    // это может быть обычное слово или фамилия.
+    if (kind === 'weak' && ascii && name.length < 6) return;
+    for (const host of [fake + '.com', domainToASCII(fake + '.com')]) {
+      if (!host) continue;
+      const v = det.classify(host);
+      assert.equal(v.level, 'block', `${name} -> ${host}: ${JSON.stringify(v)}`);
+      checked++;
+    }
+  };
+  for (const brand of det.brands) {
+    const all = [
+      ...(brand.names || []).map((w) => [w, 'solid']),
+      ...(brand.weak_names || []).map((w) => [w, 'weak']),
+    ];
+    for (const [name, kind] of all) {
+      for (let i = 0; i < name.length; i++) {
+        for (const k of keys) {
+          if (k === name[i] || final(k) !== final(name[i])) continue;
+          check(name.slice(0, i) + k + name.slice(i + 1), name, kind);
+        }
+        for (const [seq, letter] of SEQUENCES) {
+          if (name[i] === letter) check(name.slice(0, i) + seq + name.slice(i + 1), name, kind);
+        }
+      }
+    }
+  }
+  assert.ok(checked > 500, String(checked));
+});
+
+test('запись с собакой: настоящий адрес перед @', () => {
+  const v = det.classifyUrl('https://steamcommunity.com@plain-blog.example/id/x');
+  assert.equal(v.level, 'block');
+  assert.equal(v.reason, 'userinfo');
+  assert.equal(v.brandId, 'steam');
+  assert.equal(v.official, 'steamcommunity.com');
+  assert.equal(v.domain, 'plain-blog.example');
+  assert.equal(v.shown, 'steamcommunity.com@plain-blog.example');
+  assert.equal(det.classifyUrl('http://telegram:pw@plain-blog.example/').level, 'block');
+  assert.equal(det.classifyUrl('https://discord.com%2Flogin@plain-blog.example/').level, 'none');
+  // Обычные имя и пароль в адресе никого не пугают.
+  assert.equal(det.classifyUrl('https://admin:secret@plain-blog.example/').level, 'none');
+  assert.equal(det.classifyUrl('ftp://steamcommunity.com@plain-blog.example/').level, 'none');
+  // Настоящий сайт остаётся настоящим.
+  assert.equal(det.classifyUrl('https://user@steamcommunity.com/').level, 'genuine');
+});
+
+test('кнопка «Открыть настоящий сайт» ведёт на адрес из строки «Настоящий адрес»', () => {
+  for (const [host, official] of [
+    ['steamcommunity-trade.com', 'steamcommunity.com'],
+    ['steam-login.net', 'steampowered.com'],
+    ['telegram-login.com', 'telegram.org'],
+    ['discordapp-academy.info', 'discordapp.com'],
+  ]) {
+    const v = det.classify(host);
+    assert.equal(v.official, official, host);
+    assert.equal(v.open, `https://${official}/`, host);
+    assert.equal(det.classify(new URL(v.open).hostname).level, 'genuine');
   }
 });
 

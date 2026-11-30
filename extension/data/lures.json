@@ -1,26 +1,15 @@
 {
-  "_comment": "Слова, которые мошенники приклеивают к настоящему имени: telegram-login, discord-gift. auth — про вход и защиту аккаунта, bait — подарки и деньги, weak — нейтральные добавки. Только латиница, нижний регистр.",
+  "_comment": "Слова, которые мошенники приклеивают к настоящему имени: telegram-login, discord-gift. auth — про вход и защиту аккаунта, bait — подарки, деньги и приглашения, weak — нейтральные добавки, harmless — слова из мира разработки (telegram-bot, discord-api): рядом с ними имя сайта ничего не значит. Только латиница, нижний регистр.",
   "auth": [
-    "login", "signin", "logon", "auth", "authorize", "authorization",
-    "verify", "verification", "verified", "confirm", "confirmation",
-    "secure", "security", "protect", "protection", "guard",
-    "recovery", "recover", "restore",
-    "unlock", "unban", "unblock", "appeal", "support", "helpdesk",
-    "connect", "claim", "airdrop", "validate", "validation",
-    "session", "password", "2fa", "vhod", "voiti"
+    "login", "signin", "logon", "auth", "authorize", "authorization", "verify", "verification", "verified", "confirm", "confirmation", "secure", "security", "protect", "protection", "guard", "recovery", "recover", "restore", "unlock", "unban", "unblock", "appeal", "support", "helpdesk", "connect", "claim", "airdrop", "validate", "validation", "session", "password", "2fa", "vhod", "voiti", "safeguard", "assistance", "captcha"
   ],
   "bait": [
-    "gift", "gifts", "free", "premium", "prem", "bonus", "promo",
-    "giveaway", "prize", "prizes", "winner", "reward", "rewards",
-    "drop", "drops", "stars", "nft", "nfts", "crypto", "coin", "token",
-    "wallet", "account", "accounts", "pay", "payment", "trade", "trading", "skins", "skin",
-    "case", "cases", "market", "cs2", "csgo", "dota", "event", "vote",
-    "voting", "tournament", "boost", "invite", "invites", "help",
-    "podarok", "podarki", "besplatno", "priz", "rozygrysh"
+    "gift", "gifts", "free", "premium", "prem", "bonus", "promo", "giveaway", "prize", "prizes", "winner", "reward", "rewards", "drop", "drops", "stars", "nft", "nfts", "crypto", "coin", "token", "wallet", "account", "accounts", "pay", "payment", "trade", "trading", "skins", "skin", "case", "cases", "market", "cs2", "csgo", "dota", "event", "vote", "voting", "tournament", "boost", "invite", "invites", "help", "podarok", "podarki", "besplatno", "priz", "rozygrysh", "join", "group", "groups", "grup", "viral", "register", "signup", "form", "forms", "hype", "events", "ticket", "tickets", "pubg", "offer", "offers", "quiz", "exam"
   ],
   "weak": [
-    "app", "apps", "web", "online", "official", "site", "portal",
-    "desktop", "download", "pc", "mac", "android", "ios", "mobile",
-    "messenger", "community"
+    "app", "apps", "web", "online", "official", "site", "portal", "desktop", "download", "pc", "mac", "android", "ios", "mobile", "messenger", "community", "new", "get", "down", "install", "setup", "apk", "iphone", "windows", "cn", "zh", "hk", "china", "chinese", "hongkong", "korea", "beta", "team", "service", "services", "check", "info", "www", "assist", "assistant", "helper"
+  ],
+  "harmless": [
+    "bot", "bots", "api", "sdk", "dev", "js", "py", "lib", "cli", "docs", "wiki", "webhook", "the"
   ]
 }

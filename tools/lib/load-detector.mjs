@@ -17,6 +17,7 @@ export function loadDetector({ withBlocklist = true } = {}) {
     pslText: readData('public_suffix_list.dat'),
     sites: JSON.parse(readData('sites.json')),
     lures: JSON.parse(readData('lures.json')),
+    zones: JSON.parse(readData('zones.json')),
     blocklistText: withBlocklist && existsSync(blocklistPath) ? readFileSync(blocklistPath, 'utf8') : '',
   });
 }

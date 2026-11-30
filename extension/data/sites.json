@@ -4,7 +4,7 @@
     {
       "id": "telegram",
       "name": "Telegram",
-      "main": "https://telegram.org/",
+      "type": "telegram",
       "domains": ["telegram.org", "t.me", "telegram.me"],
       "related": [
         "telegram.dog", "tg.dev", "telesco.pe", "telegra.ph", "stel.com",
@@ -23,7 +23,7 @@
     {
       "id": "fragment",
       "name": "Fragment",
-      "main": "https://fragment.com/",
+      "type": "fragment",
       "domains": ["fragment.com"],
       "weak_names": ["fragment"],
       "lures": ["usernames", "username", "numbers", "auction", "telegram", "tg", "ton", "stars", "premium", "gift", "gifts", "nft"],
@@ -36,7 +36,7 @@
     {
       "id": "ton",
       "name": "TON",
-      "main": "https://ton.org/",
+      "type": "wallet",
       "domains": ["ton.org"],
       "related": ["toncoin.org", "toncenter.com", "actonscan.com", "tonscan.org"],
       "sources": [
@@ -47,8 +47,8 @@
     },
     {
       "id": "walt",
-      "name": "Walt (Wallet в Telegram)",
-      "main": "https://walt.io/",
+      "name": "Walt",
+      "type": "wallet",
       "domains": ["walt.io"],
       "related": ["wallet.tg", "walletbot.me"],
       "sources": [
@@ -59,7 +59,7 @@
     {
       "id": "tonkeeper",
       "name": "Keeper (Tonkeeper)",
-      "main": "https://keeperwallet.com/",
+      "type": "wallet",
       "domains": ["keeperwallet.com", "tonkeeper.com"],
       "related": ["tonapi.io", "tonconsole.com", "tonviewer.com"],
       "names": ["tonkeeper", "keeperwallet"],
@@ -72,7 +72,7 @@
     {
       "id": "mytonwallet",
       "name": "My Wallet (MyTonWallet)",
-      "main": "https://mywallet.io/",
+      "type": "wallet",
       "domains": ["mywallet.io", "mytonwallet.io"],
       "related": ["mytonwallet.org", "mytonwallet.app", "my.tt"],
       "names": ["mytonwallet"],
@@ -86,7 +86,7 @@
     {
       "id": "gramwallet",
       "name": "Gram Wallet",
-      "main": "https://gramwallet.io/",
+      "type": "wallet",
       "domains": ["gramwallet.io"],
       "related": ["gramwallet.app"],
       "names": ["gramwallet"],
@@ -98,7 +98,7 @@
     {
       "id": "tonhub",
       "name": "Tonhub",
-      "main": "https://tonhub.com/",
+      "type": "wallet",
       "domains": ["tonhub.com"],
       "related": ["tonhubapi.com"],
       "names": ["tonhub"],
@@ -109,7 +109,7 @@
     {
       "id": "steam",
       "name": "Steam",
-      "main": "https://store.steampowered.com/",
+      "type": "steam",
       "domains": ["steampowered.com", "steamcommunity.com"],
       "related": [
         "steamgames.com", "steamusercontent.com", "steamcontent.com", "steamstatic.com",
@@ -118,6 +118,7 @@
       ],
       "names": ["steampowered", "steamcommunity"],
       "weak_names": ["steam"],
+      "lures": ["faceit", "valve", "tradelink", "tradeoffer", "guard"],
       "sources": [
         "https://help.steampowered.com/en/faqs/view/6639-EB3C-EC79-FF60 — «All official Steam logins are directed to the www.steampowered.com, store.steampowered.com, steamcommunity.com, or help.steampowered.com domains»",
         "https://help.steampowered.com/en/faqs/view/2EA8-4D75-DA21-31EB — steamgames.com, steamusercontent.com, steamcontent.com, steamstatic.com",
@@ -131,14 +132,14 @@
     {
       "id": "discord",
       "name": "Discord",
-      "main": "https://discord.com/",
+      "type": "discord",
       "domains": ["discord.com", "discordapp.com", "discord.gg"],
       "related": [
         "discord.gift", "discord.new", "discordapp.net", "discord.media", "discordsays.com",
         "discordstatus.com", "discordmerch.com", "dis.gd", "discord.co", "discord.tools"
       ],
       "names": ["discord", "discordapp"],
-      "lures": ["nitro", "gift", "gifts"],
+      "lures": ["nitro", "gift", "gifts", "hypesquad", "academy", "moderator", "moderators", "moderation", "moderations", "hypesquads", "formulary", "requirements", "developers", "application", "applications", "apply", "faceit"],
       "sources": [
         "https://discord.com/app — настройки страницы: PRIMARY_DOMAIN discord.com, MIGRATION_SOURCE_ORIGIN discordapp.com, INVITE_HOST discord.gg, GIFT_CODE_HOST discord.gift, GUILD_TEMPLATE_HOST discord.new, media.discordapp.net, latency.discord.media, discordsays.com",
         "https://discord.com/blog/beginners-guide-to-nitro — «Nitro gifts will use the URL https://discord.gift/»",
@@ -148,17 +149,19 @@
       ]
     }
   ],
-  "_not_fake": "Честные сайты с похожими именами, которые иначе получили бы пометку. К защищаемым компаниям отношения не имеют.",
+  "_not_fake": "Адреса, на которых расширение молчит, хотя по правилам спросило бы. telegram.com и telegram.hr — газеты; steamgifts.com — давний сайт розыгрышей; steampoweredgiraffe.com — музыкальная группа; steampoweredfamily.com — семейный блог; discord.me и discord.id — сторонние каталог и справочник; discord.js.org — библиотека для разработчиков; *-a.akamaihd.net — старые адреса раздачи картинок Steam (записаны по памяти, поэтому только «молчать», зелёного значка на них нет).",
   "not_fake": [
     "telegram.com", "telegram.hr",
-    "steamgifts.com",
+    "steamgifts.com", "steampoweredgiraffe.com", "steampoweredfamily.com",
+    "steamcommunity-a.akamaihd.net", "steamcdn-a.akamaihd.net", "steamstore-a.akamaihd.net", "steamuserimages-a.akamaihd.net",
     "discord.me", "discord.id", "discord.js.org"
   ],
-  "_not_typos": "Обычные слова и имена, которые отличаются от защищаемого имени одной-двумя буквами, но опечаткой не являются.",
+  "_not_typos": "Обычные слова и имена, которые отличаются от защищаемого имени одной-двумя буквами или содержат его внутри (discordia, telegramme), но подделкой не являются. Запись с дефисом (steam-powered) — обычное выражение, которое не считается разорванным именем.",
   "not_typos": [
-    "telegraf", "telegraph", "telegramm", "telegrama", "telegrams",
-    "dischord", "discords", "discard", "discorde", "discordapi",
+    "telegraf", "telegraph", "telegramm", "telegrama", "telegrams", "telegramme", "telegramma",
+    "dischord", "discords", "discard", "discorde", "discordapi", "discordia", "discordian", "discordant", "discordance",
     "keplrwallet",
-    "streamcommunity", "teamcommunity", "starcommunity", "stampcommunity"
+    "streamcommunity", "teamcommunity", "starcommunity", "stampcommunity",
+    "teampowered", "steampower", "steam-powered"
   ]
 }

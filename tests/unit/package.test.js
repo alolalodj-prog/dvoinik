@@ -45,6 +45,23 @@ test('все тексты, на которые ссылается код, сущ
   }
 });
 
+test('для каждого типа сайта есть совет на обоих языках', () => {
+  const en = JSON.parse(read('_locales/en/messages.json'));
+  const sites = JSON.parse(read('data/sites.json'));
+  for (const type of new Set([...sites.brands.map((b) => b.type), 'other'])) {
+    const key = 'advice' + type[0].toUpperCase() + type.slice(1);
+    assert.ok(en[key], key);
+  }
+});
+
+test('в оформлении нет запрещённого', () => {
+  for (const f of readdirSync(EXT).filter((x) => x.endsWith('.css'))) {
+    assert.doesNotMatch(read(f), /letter-spacing|text-transform|gradient|box-shadow|text-shadow|backdrop-filter|border-radius: (?!3px)/, f);
+  }
+  const ru = JSON.parse(read('_locales/ru/messages.json'));
+  for (const [key, { message }] of Object.entries(ru)) assert.doesNotMatch(message, /[·→←➜»]\s*$|\p{Extended_Pictographic}/u, key);
+});
+
 test('в коде расширения нет обращений в сеть и выполнения чужого кода', () => {
   const sources = [
     ...readdirSync(EXT).filter((f) => f.endsWith('.js')),
@@ -52,7 +69,7 @@ test('в коде расширения нет обращений в сеть и 
   ];
   for (const f of sources) {
     const text = read(f);
-    assert.doesNotMatch(text, /https?:\/\/(?!publicsuffix\.org|mozilla\.org)/, `${f}: адрес в коде`);
+    assert.doesNotMatch(text, /https?:\/\/(?!publicsuffix\.org|mozilla\.org|\$\{)/, `${f}: адрес в коде`);
     assert.doesNotMatch(text, /\beval\(|new Function\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts/, f);
     // Единственный fetch — чтение собственных файлов расширения.
     for (const m of text.matchAll(/fetch\(([^)]*)\)/g)) {

@@ -3,7 +3,7 @@
 // Таблица намеренно небольшая и читаемая: только то, чем реально подменяют
 // латинские буквы в адресах.
 
-const CHAR_MAP = {
+export const CHAR_MAP = {
   // Кириллица
   'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o',
   'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'ь': 'b', 'г': 'r', 'п': 'n',
@@ -22,7 +22,7 @@ const CHAR_MAP = {
 };
 
 // Пары букв, которые на экране сливаются в одну.
-const SEQUENCES = [
+export const SEQUENCES = [
   ['rn', 'm'],
   ['vv', 'w'],
   ['cl', 'd'],
@@ -30,11 +30,25 @@ const SEQUENCES = [
 
 const COMBINING = /\p{M}/gu;
 
+// Замена идёт до конца цепочки: украинская «і» похожа на латинскую «i»,
+// а та — на «l». Если остановиться на первом шаге, «dіscord» и «discord»
+// дадут разные скелеты.
+function mapChar(ch) {
+  let out = ch;
+  for (let step = 0; step < 4; step++) {
+    let next = '';
+    for (const c of out) next += CHAR_MAP[c] ?? c;
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
 /** Возвращает «скелет» строки. Сравнивать можно только скелет со скелетом. */
 export function skeleton(input) {
   const base = input.toLowerCase().normalize('NFKD').replace(COMBINING, '');
   let out = '';
-  for (const ch of base) out += CHAR_MAP[ch] ?? ch;
+  for (const ch of base) out += mapChar(ch);
   for (const [from, to] of SEQUENCES) out = out.split(from).join(to);
   return out;
 }

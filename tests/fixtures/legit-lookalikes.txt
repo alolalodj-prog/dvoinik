@@ -118,3 +118,23 @@ mywallet.com
 walt.id
 waltdisney.com
 grammarly.com
+
+# --- ловушки для правил «имя + незнакомое слово» и «имя через дефис»
+steam-powered.com
+steampower.com
+teampowered.com
+myteamcommunity.org
+steaminventoryhelper.com
+steamtradematcher.com
+steamworkshop.download
+discordia.com.br
+discordian.social
+fintelegram.com
+discord-bot.vercel.app
+telegram-bot.pages.dev
+python-telegram-bot.github.io
+discordpy.readthedocs.io
+discordapi.pages.dev
+pythonhub.com
+buttonkeeper.com
+steamcommunity-a.akamaihd.net

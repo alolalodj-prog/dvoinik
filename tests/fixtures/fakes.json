@@ -1,5 +1,5 @@
 {
-  "_readme": "Выдуманные адреса-подделки, по группе на каждое правило. block — должно быть предупреждение во весь экран, warn — жёлтая пометка. Адреса придуманы для тестов и никогда не открываются.",
+  "_readme": "Выдуманные адреса-подделки, по группе на каждое правило. block — должно быть предупреждение во весь экран, warn — страница-вопрос. Адреса придуманы для тестов и никогда не открываются.",
   "embedded": {
     "block": [
       "fragment.com.gift-claim.xyz",
@@ -33,7 +33,16 @@
       "stеam-login.com",
       "tonkeeрer.com",
       "telegram-l0gin.net",
-      "te1egram.some-host.xyz"
+      "te1egram.some-host.xyz",
+      "dіscord.com",
+      "dıscord.com",
+      "dιscord.gg",
+      "steamcommunіty.com",
+      "teiegram-x1.xyz",
+      "fragrnent.com"
+    ],
+    "warn": [
+      "teiegramzone.com"
     ]
   },
   "typo": {
@@ -77,7 +86,7 @@
       "telegram-login.pages.dev"
     ],
     "warn": [
-      "telegram-premium.shop",
+      "telegram-premium.net",
       "telegram-app.net",
       "steam-gift.ru",
       "steamskins.pro",
@@ -99,10 +108,60 @@
     ]
   },
   "subdomain": {
-    "warn": [
+    "block": [
       "steamcommunity.trade-offers.xyz",
+      "steampowered.app12345.com",
+      "store.steampowered.app12345.com",
+      "discord.connect-faceit.com",
+      "discord.hypesquad-event.repl.co"
+    ],
+    "warn": [
       "telegram.login-secure.top",
-      "telegram-login.example-host.net"
+      "telegram-login.example-host.net",
+      "discord.someone.workers.dev",
+      "discord-proxy.someone.workers.dev",
+      "steam.login-verify.com"
+    ]
+  },
+  "split": {
+    "block": [
+      "steam-community.com",
+      "steam-comunity.ru",
+      "keeper-wallet.com",
+      "ton-keeper.com",
+      "gram-wallet.io",
+      "my-ton-wallet.app",
+      "steam-community-trade.net"
+    ]
+  },
+  "unknown-word": {
+    "block": [
+      "steamcommunity-ticket.cfd",
+      "store-steampowered.com",
+      "pubg-steamcommunityup.top",
+      "assiststeampowered.com",
+      "bansteamcommunity.com",
+      "steamcomunity-tradelink.github.io",
+      "steamcomunitylogin.com",
+      "steamfaceit-auth.com",
+      "discord-moderations.com",
+      "apply-discordhypesquad.com",
+      "discord-hypesquadevent.com",
+      "telegram-a.club",
+      "a-telegram.icu",
+      "telegram-official.shop",
+      "hk-telegram.top"
+    ],
+    "warn": [
+      "telegram-e.pro",
+      "a-telegram.org",
+      "join-discord.com",
+      "telegramdown.com",
+      "telegramzone.pages.dev",
+      "telegramlady.cf",
+      "discord-clone-demo.vercel.app",
+      "steampoweredworld.com",
+      "discord-login-zone.com"
     ]
   }
 }

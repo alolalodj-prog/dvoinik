@@ -1,10 +1,10 @@
 // Сравнение адреса с настоящими адресами из data/sites.json.
-// Здесь нет ни сети, ни API браузера: на вход имя сайта, на выход вердикт.
+// Здесь нет ни сети, ни API браузера: на вход адрес, на выход вердикт.
 //
 // Уровни вердикта:
 //   none    — сайт не имеет отношения к защищаемым, молчим
 //   genuine — настоящий сайт из списка
-//   warn    — сомнительно, жёлтая пометка
+//   warn    — сомнительно: спрашиваем человека, куда он хотел попасть
 //   block   — подделка с высокой уверенностью, предупреждение во весь экран
 
 import { parsePsl, splitDomain } from './psl.js';
@@ -14,12 +14,14 @@ import { skeleton, hasNonAscii } from './confusables.js';
 // Имя такой длины и длиннее считается «неповторимым» (steamcommunity,
 // steampowered): случайно совпасть с ним честному сайту практически нельзя.
 const UNIQUE_LEN = 12;
-// Опечатки ищем только в достаточно длинных именах, иначе совпадений с
-// обычными словами слишком много (steam — stream, team, steal).
+// Опечатки и имя внутри слова ищем только в достаточно длинных именах, иначе
+// совпадений с обычными словами слишком много (steam — stream, tonhub — pythonhub).
 const TYPO_MIN_LEN = 7;
-// «Переодетое» имя (0 вместо o, rn вместо m) из одних латинских знаков
-// считаем подделкой, только если оно не короче этого.
+// «Переодетое» слабое имя (frаgment, fragrnent) считаем подделкой, только
+// если оно не короче этого.
 const ASCII_LOOKALIKE_MIN_LEN = 6;
+// «Короткий мусор» рядом с именем: telegram-a, telegram-aaa, 3telegram.
+const JUNK_MAX = 3;
 
 const LURE_RANK = { weak: 1, bait: 2, auth: 3 };
 
@@ -54,7 +56,7 @@ function isIpOrLocal(host) {
   return false;
 }
 
-export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
+export function createDetector({ pslText, sites, lures, zones = {}, blocklistText = '' }) {
   const psl = parsePsl(pslText);
 
   const official = new Map(); // домен -> { brand, role }
@@ -71,6 +73,9 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
   for (const cls of ['auth', 'bait', 'weak']) {
     for (const word of lures[cls] || []) addLure(word, { cls });
   }
+  // Слова из мира разработки: telegram-bot, discord-api. Рядом с ними имя
+  // сайта ничего не значит, даже на бесплатном хостинге.
+  const harmless = new Set(lures.harmless || []);
 
   for (const brand of sites.brands) {
     for (const d of brand.domains) official.set(d, { brand, role: 'primary' });
@@ -100,11 +105,18 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
   names.sort((a, b) => b.word.length - a.word.length);
   const nameWords = new Set(names.map((n) => n.word));
   const nameSkels = new Set(names.map((n) => n.skel));
+  const solidNames = names.filter((n) => n.kind !== 'weak');
+  const solidWords = new Set(solidNames.map((n) => n.word));
+  const solidSkels = new Set(solidNames.map((n) => n.skel));
   const lureWords = [...lureMap.keys()].sort((a, b) => b.length - a.length);
   const lureSkels = [...lureSkel.keys()].sort((a, b) => b.length - a.length);
 
   const notFake = new Set(sites.not_fake || []);
-  const notTypo = new Set(sites.not_typos || []);
+  const notTypoList = sites.not_typos || [];
+  const notTypo = new Set(notTypoList);
+
+  const freeHosting = (zones.free_hosting || []).map((z) => '.' + z);
+  const cheapZones = new Set(zones.cheap_zones || []);
 
   const blocklist = new Set();
   for (const line of blocklistText.split('\n')) {
@@ -128,18 +140,21 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
 
   // Делит кусок имени на «имя сайта + слова-приманки + цифры» без остатка.
   // useSkeleton=false: буква в букву; true: по скелетам (ловит подмену знаков).
-  function segment(token, useSkeleton) {
+  // needName=false: годится и кусок из одних приманок.
+  function segment(token, useSkeleton, needName = true) {
     const s = useSkeleton ? skeleton(token) : token;
     const dead = new Set();
     const walk = (pos, hasName) => {
-      if (pos === s.length) return hasName ? [] : null;
+      if (pos === s.length) return hasName || !needName ? [] : null;
       const key = pos * 2 + (hasName ? 1 : 0);
       if (dead.has(key)) return null;
-      for (const name of names) {
-        const w = useSkeleton ? name.skel : name.word;
-        if (s.startsWith(w, pos)) {
-          const rest = walk(pos + w.length, true);
-          if (rest) return [{ type: 'name', name }, ...rest];
+      if (needName) {
+        for (const name of names) {
+          const w = useSkeleton ? name.skel : name.word;
+          if (s.startsWith(w, pos)) {
+            const rest = walk(pos + w.length, true);
+            if (rest) return [{ type: 'name', name }, ...rest];
+          }
         }
       }
       for (const w of useSkeleton ? lureSkels : lureWords) {
@@ -168,6 +183,8 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
   function findTypo(token) {
     if (hasNonAscii(token) || notTypo.has(token)) return null;
     if (lureMap.has(token)) return null;
+    // myteamcommunity: внутри честное слово с приставкой, а не опечатка.
+    if (notTypoList.some((w) => token.includes(w) && token.length >= w.length + 2)) return null;
     const tokenSkel = skeleton(token);
     for (const name of names) {
       if (name.kind === 'weak' || name.word.length < TYPO_MIN_LEN) continue;
@@ -187,23 +204,109 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
     return null;
   }
 
-  // Разбирает одну метку имени (то, что между точками).
-  // Возвращает { name, match, lures: [...], other: bool } или null, если
-  // имён защищаемых сайтов в метке нет.
-  function analyzeLabel(label) {
-    const tokens = label.split('-').filter(Boolean);
-    let best = null; // { name, match }
-    const foundLures = [];
-    let other = false;
-    const consider = (name, match) => {
-      const score = (m, k) =>
-        ({ confusable: 30, typo: 20, exact: 10 })[m] + ({ unique: 3, strong: 2, weak: 1 })[k];
-      if (!best || score(match, name.kind) > score(best.match, best.name.kind)) {
-        best = { name, match };
+  // Имя попало внутрь обычного слова: «telegram» в «letelegramme»,
+  // «discord» в «discordia». Такие слова перечислены в not_typos.
+  function insideHonestWord(text, at, length) {
+    for (const word of notTypoList) {
+      for (let i = text.indexOf(word); i >= 0; i = text.indexOf(word, i + 1)) {
+        const overlaps = i < at + length && at < i + word.length;
+        const sticksOut = i < at || i + word.length > at + length;
+        if (overlaps && sticksOut) return true;
       }
+    }
+    return false;
+  }
+
+  // Имя внутри куска, рядом с которым стоит что-то незнакомое:
+  // telegramdown, bansteamcommunity, pubg-steamcommunityup.
+  // Для слабых имён (steam, fragment) не ищем: steamboat, upstream.
+  function findInside(token) {
+    for (const mode of ['exact', 'confusable']) {
+      const s = mode === 'exact' ? token : skeleton(token);
+      for (const name of solidNames) {
+        if (name.word.length < TYPO_MIN_LEN) continue;
+        const w = mode === 'exact' ? name.word : name.skel;
+        // Если имя стоит в слове буква в букву, подмены знаков тут нет.
+        if (mode === 'confusable' && token.includes(name.word)) continue;
+        const at = s.indexOf(w);
+        if (at < 0 || insideHonestWord(s, at, w.length)) continue;
+        return { name, match: mode, before: s.slice(0, at), after: s.slice(at + w.length), skel: mode !== 'exact' };
+      }
+    }
+    // Неповторимое имя с одной опечаткой: steamcomunitylogin.
+    if (hasNonAscii(token) || notTypoList.some((w) => token.includes(w))) return null;
+    for (const name of solidNames) {
+      if (name.kind !== 'unique') continue;
+      const L = name.word.length;
+      for (const len of [L, L + 1, L - 1]) {
+        for (let at = 0; at + len <= token.length; at++) {
+          if (editDistance(token.slice(at, at + len), name.word, 1) === 1) {
+            return {
+              name, match: 'typo', typo: { name, distance: 1, slip: false },
+              before: token.slice(0, at), after: token.slice(at + len), skel: false,
+            };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  // Имя, разорванное дефисом: steam-community, ton-keeper, gram-wallet.
+  // Склеивает такие куски обратно и помечает их.
+  function mergeSplit(tokens) {
+    const out = tokens.map((t) => ({ text: t }));
+    for (const size of [3, 2]) {
+      for (let i = 0; i + size <= out.length; i++) {
+        const run = out.slice(i, i + size);
+        if (run.some((t) => t.hit || solidWords.has(t.text) || solidSkels.has(skeleton(t.text)))) continue;
+        if (notTypo.has(run.map((t) => t.text).join('-'))) continue; // steam-powered — обычное выражение
+        const joined = run.map((t) => t.text).join('');
+        const joinedSkel = skeleton(joined);
+        let hit = null;
+        for (const name of solidNames) {
+          if (joined === name.word) hit = { name, match: 'exact' };
+          else if (joinedSkel === name.skel) hit = { name, match: 'confusable' };
+          else if (name.kind === 'unique' && !notTypo.has(joined) && !hasNonAscii(joined) &&
+            editDistance(joined, name.word, 1) === 1) {
+            hit = { name, match: 'typo', typo: { name, distance: 1, slip: false } };
+          }
+          if (hit) break;
+        }
+        if (hit) out.splice(i, size, { text: joined, hit: { ...hit, split: true } });
+      }
+    }
+    return out;
+  }
+
+  // Разбирает одну метку имени (то, что между точками).
+  // Возвращает { name, match, split, typo, lures: [...], unknown: [...] } или
+  // null, если имён защищаемых сайтов в метке нет.
+  //   unknown — незнакомые слова рядом с именем: { text, glued }, где
+  //   glued=true значит «приклеено к имени без дефиса».
+  function analyzeLabel(label) {
+    const tokens = mergeSplit(label.split('-').filter(Boolean));
+    let best = null;
+    const foundLures = [];
+    const unknown = [];
+    const consider = (hit) => {
+      const score = (h) =>
+        ({ confusable: 30, typo: 20, exact: 10 })[h.match] + ({ unique: 3, strong: 2, weak: 1 })[h.name.kind];
+      if (!best || score(hit) > score(best)) best = hit;
+    };
+    // Остаток слова рядом с именем: либо приманки, либо незнакомое.
+    const rest = (text, useSkeleton) => {
+      if (!text) return;
+      const parts = segment(text, useSkeleton, false);
+      if (parts) foundLures.push(...parts);
+      else unknown.push({ text, glued: true });
     };
 
-    for (const token of tokens) {
+    for (const { text: token, hit } of tokens) {
+      if (hit) {
+        consider(hit);
+        continue;
+      }
       // Имя сайта важнее: «telegram» — приманка для Fragment, но прежде всего имя.
       const lure = nameWords.has(token) ? null : lureMap.get(token);
       if (lure) {
@@ -228,88 +331,172 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
       }
       if (parts) {
         for (const p of parts) {
-          if (p.type === 'name') consider(p.name, match);
+          if (p.type === 'name') consider({ name: p.name, match });
           else foundLures.push(p);
         }
         continue;
       }
       const typo = findTypo(token);
-      if (typo) {
-        consider(typo.name, 'typo');
-        if (best.name === typo.name && best.match === 'typo') best.typo = typo;
+      // steamcommunityup: это не опечатка в две буквы, а имя с хвостом.
+      const tailed = typo && typo.name.kind === 'unique' && token.includes(typo.name.word);
+      if (typo && !tailed) {
+        consider({ name: typo.name, match: 'typo', typo });
         continue;
       }
-      other = true;
+      const inside = findInside(token);
+      if (inside) {
+        consider({ name: inside.name, match: inside.match, typo: inside.typo });
+        rest(inside.before, inside.skel);
+        rest(inside.after, inside.skel);
+        continue;
+      }
+      // Слово без имени: может, это склеенные приманки (hypesquadevent)?
+      const onlyLures = segment(token, false, false);
+      if (onlyLures) foundLures.push(...onlyLures);
+      else unknown.push({ text: token, glued: false });
     }
     if (!best) return null;
-    return { ...best, lures: foundLures, other };
+    return { ...best, lures: foundLures, unknown };
   }
 
   function lureLevel(found, brand) {
+    const ownSet = brandLures.get(brand.id);
     let rank = 0;
     let word = null;
+    let own = false;
     for (const l of found) {
-      const cls = brandLures.get(brand.id).has(l.word) ? 'auth' : l.cls;
+      const isOwn = ownSet.has(l.word);
+      if (isOwn) own = true;
+      const cls = isOwn ? 'auth' : l.cls;
       if (LURE_RANK[cls] > rank) {
         rank = LURE_RANK[cls];
         word = l.word;
       }
     }
-    return { rank, word };
+    return { rank, word, own };
   }
 
   // Решение по регистрируемой части имени (то, что человек купил у регистратора).
   function judgeMain(a, ctx) {
     const { name, match } = a;
     const { rank, word } = lureLevel(a.lures, name.brand);
-    const alone = a.lures.length === 0 && !a.other;
+    const hasUnknown = a.unknown.length > 0;
+    const devWords = a.unknown.some((u) => harmless.has(u.text));
+    // Короткий мусор через дефис: telegram-a, a-telegram, telegram-bo.
+    const junk = hasUnknown && !devWords && a.unknown.every((u) => !u.glued && u.text.length <= JUNK_MAX);
+    const zone = devWords ? null : ctx.zone;
+    const alone = a.lures.length === 0 && !hasUnknown;
     const sameSuffix = name.suffixes.has(ctx.suffix);
     const out = (level, reason) => ({ level, reason, name, lure: word });
 
     if (match === 'confusable') {
-      if (name.kind !== 'weak') return out('block', 'lookalike');
-      if (a.other) return null;
+      if (name.kind === 'unique') return out('block', 'lookalike');
+      if (name.kind === 'strong') {
+        // Рядом с незнакомым словом (teiegramin) короткое имя могло совпасть
+        // и случайно, поэтому красный — только с дополнительным признаком.
+        if (!hasUnknown || ctx.nonAscii || zone || rank >= LURE_RANK.bait) return out('block', 'lookalike');
+        return out('warn', 'lookalike');
+      }
+      if (hasUnknown) return null;
       if (ctx.nonAscii || rank >= LURE_RANK.bait) return out('block', 'lookalike');
-      if (alone && name.word.length >= ASCII_LOOKALIKE_MIN_LEN) return out('warn', 'lookalike');
+      if (alone && name.word.length >= ASCII_LOOKALIKE_MIN_LEN) return out('block', 'lookalike');
       return null;
     }
 
-    // Рядом с именем есть посторонние слова (telegram-channels, discordbots):
-    // так называют себя и честные сайты, поэтому молчим.
-    if (a.other) return null;
-
     if (match === 'typo') {
       const { distance, slip } = a.typo;
-      if (name.kind === 'unique') return out(distance === 1 ? 'block' : 'warn', 'typo');
+      if (name.kind === 'unique') {
+        if (distance === 1) return out('block', 'typo');
+        if (!hasUnknown || rank >= LURE_RANK.bait || zone) return out('warn', 'typo');
+        return null;
+      }
+      // Опечатка в коротком имени рядом с посторонним словом — слишком шатко.
+      if (hasUnknown) return null;
       if (rank >= LURE_RANK.auth) return out('block', 'typo');
       if (alone && sameSuffix && slip) return out('block', 'typo');
       return out('warn', 'typo');
     }
 
-    // Имя написано буква в букву.
+    // Имя написано буква в букву (возможно, через дефис).
     if (alone) {
+      if (a.split) return out('block', 'split');
       if (name.kind === 'unique') return out('block', 'other-tld');
       if (name.kind === 'strong') return out('warn', 'other-tld');
       return null;
     }
-    if (name.kind === 'unique') return out('block', 'combo');
-    if (rank >= LURE_RANK.auth) return out('block', 'combo');
-    if (name.kind === 'strong') return out('warn', 'combo');
-    if (rank >= LURE_RANK.bait) return out('warn', 'combo');
+    const reason = a.split ? 'split' : 'combo';
+
+    if (name.kind === 'unique') {
+      if (!hasUnknown) return out('block', reason);
+      // Незнакомое слово через дефис, короткий мусор, приманки или дешёвая
+      // зона — подделка. Длинное слово вплотную (steampoweredgiraffe) может
+      // быть честным названием, поэтому только спрашиваем.
+      const separate = a.unknown.every((u) => !u.glued);
+      const shortTail = a.unknown.every((u) => u.text.length <= JUNK_MAX);
+      if (separate || shortTail || zone || a.lures.length > 0) return out('block', reason);
+      return out('warn', reason);
+    }
+
+    if (!hasUnknown) {
+      if (rank >= LURE_RANK.auth) return out('block', reason);
+      // Имя, одни приманки и дешёвая зона или бесплатный хостинг: два признака сразу.
+      if (name.kind === 'strong') return out(zone ? 'block' : 'warn', reason);
+      if (rank >= LURE_RANK.bait) return out('warn', reason);
+      return null;
+    }
+
+    // Дальше — имя рядом с незнакомым словом (telegram-channels, discordbots).
+    // Так называют себя и честные сайты, поэтому нужны дополнительные признаки.
+    if (name.kind === 'weak') return null;
+    if (rank >= LURE_RANK.auth) return out('warn', reason);
+    if (junk) return out(zone ? 'block' : 'warn', 'junk');
+    if (zone === 'free') return out('warn', 'hosting');
+    if (zone === 'cheap') return out('warn', reason);
+    if (a.split) return out('warn', 'split');
     return null;
+  }
+
+  // Из чего состоит регистрируемая часть чужого сайта, если смотреть глазами
+  // конкретного защищаемого сайта: одни приманки? есть ли «его» слова?
+  function mainLures(sld, brand) {
+    const found = [];
+    let all = true;
+    for (const token of sld.split('-').filter(Boolean)) {
+      const parts = nameWords.has(token) ? null : segment(token, false, false);
+      if (parts) found.push(...parts);
+      else all = false;
+    }
+    const { rank, own } = lureLevel(found, brand);
+    return { all: all && found.length > 0, rank, own };
   }
 
   // Решение по поддомену чужого сайта: telegram.example.com сам по себе
   // подделкой не считается — так делают и честные сайты.
-  function judgeSub(a, mainIsAllLures) {
+  function judgeSub(a, ctx) {
     const { name, match } = a;
     const { rank, word } = lureLevel(a.lures, name.brand);
+    const hasUnknown = a.unknown.length > 0;
     const out = (level, reason) => ({ level, reason, name, lure: word });
     if (match === 'confusable' && name.kind !== 'weak') return out('block', 'lookalike');
-    if (name.kind === 'unique') return out('warn', 'subdomain');
-    if (name.kind === 'strong' && match === 'exact' && !a.other) {
-      if (rank >= LURE_RANK.bait || mainIsAllLures) return out('warn', 'subdomain');
+    if (name.kind === 'unique') {
+      if (match === 'typo' && a.typo.distance > 1) return out('warn', 'subdomain');
+      return out(hasUnknown ? 'warn' : 'block', 'subdomain');
     }
+    if (match !== 'exact') return null;
+    if (hasUnknown) {
+      // discord-proxy.кто-то.workers.dev: на бесплатном хостинге имя страницы
+      // выбирает кто угодно, поэтому судим как обычный адрес.
+      const dev = a.unknown.some((u) => harmless.has(u.text));
+      return name.kind === 'strong' && ctx.zone === 'free' && !dev ? out('warn', 'hosting') : null;
+    }
+    const m = mainLures(ctx.sld, name.brand);
+    if (name.kind === 'strong') {
+      if (m.all && m.own) return out('block', 'subdomain');
+      if (rank >= LURE_RANK.bait || m.all || m.own) return out('warn', 'subdomain');
+      if (ctx.zone === 'free') return out('warn', 'hosting');
+      return null;
+    }
+    if (m.all && (m.own || m.rank >= LURE_RANK.auth)) return out('warn', 'subdomain');
     return null;
   }
 
@@ -341,7 +528,7 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
       if (k === 2 && want[0].length >= 5) {
         const dashed = want[0] + '-' + want[1];
         for (let i = 0; i <= firstOwn; i++) {
-          const l = skLabels[i];
+          const l = skLabels[i].replace(/-+/g, '-');
           if (l === dashed || l.startsWith(dashed + '-') || l.endsWith('-' + dashed) || l.includes('-' + dashed + '-')) {
             return { brand: info.brand, domain };
           }
@@ -363,13 +550,18 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
     return null;
   }
 
+  function zoneOf(host) {
+    if (freeHosting.some((z) => host.endsWith(z))) return 'free';
+    if (cheapZones.has(host.slice(host.lastIndexOf('.') + 1))) return 'cheap';
+    return null;
+  }
+
   function result(level, extra = {}) {
     return { level, ...extra };
   }
 
   /**
-   * Главная функция. Принимает имя сайта (как в адресной строке, можно с
-   * xn--) и возвращает вердикт.
+   * Вердикт для имени сайта (как в адресной строке, можно с xn--).
    */
   function classify(rawHost) {
     const host = String(rawHost || '').toLowerCase().replace(/\.$/, '');
@@ -393,15 +585,22 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
     const domainAscii = asciiLabels.slice(asciiLabels.length - parts.domain.split('.').length).join('.');
     if (notFake.has(domainAscii) || notFake.has(host)) return result('none', { host });
 
-    const base = { host, hostUnicode, domain: domainAscii, domainUnicode: parts.domain };
+    const base = {
+      host,
+      hostUnicode,
+      shown: hostUnicode.replace(/^www\./, ''),
+      domain: domainAscii,
+      domainUnicode: parts.domain,
+    };
     const verdict = (f) =>
       result(f.level, {
         ...base,
         reason: f.reason,
         brandId: f.brand.id,
         brandName: f.brand.name,
+        type: f.brand.type || 'other',
         official: f.official,
-        main: f.brand.main,
+        open: `https://${f.official}/`,
         lure: f.lure || null,
       });
 
@@ -414,19 +613,18 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
     }
 
     if (!finding) {
+      const zone = zoneOf(host);
       const main = analyzeLabel(parts.sld);
       if (main) {
-        const j = judgeMain(main, { suffix: parts.suffix, nonAscii: hasNonAscii(parts.sld) });
+        const j = judgeMain(main, { suffix: parts.suffix, nonAscii: hasNonAscii(parts.sld), zone });
         if (j) finding = { ...j, brand: j.name.brand, official: officialDomainFor(j.name) };
       }
       if (!finding || finding.level !== 'block') {
-        const mainTokens = parts.sld.split('-').filter(Boolean);
-        const mainIsAllLures = mainTokens.length > 0 && mainTokens.every((t) => lureMap.has(t));
         for (const label of parts.sub) {
           if (label === 'www') continue;
           const a = analyzeLabel(label);
           if (!a) continue;
-          const j = judgeSub(a, mainIsAllLures);
+          const j = judgeSub(a, { sld: parts.sld, zone });
           if (j && (!finding || (j.level === 'block' && finding.level !== 'block'))) {
             finding = { ...j, brand: j.name.brand, official: officialDomainFor(j.name) };
           }
@@ -442,11 +640,67 @@ export function createDetector({ pslText, sites, lures, blocklistText = '' }) {
         return verdict({ level: 'block', reason: 'blocklist', brand: loose.brand, official: officialDomainFor(loose) });
       }
       // В списке, но на что похож — не поняли: предупреждаем без названия сайта.
-      return result('block', { ...base, reason: 'blocklist', brandId: null, brandName: null, official: null, main: null, lure: null });
+      return result('block', {
+        ...base, reason: 'blocklist', brandId: null, brandName: null, type: 'other', official: null, open: null, lure: null,
+      });
     }
 
     return finding ? verdict(finding) : result('none', { host });
   }
 
-  return { classify, looseBrand, psl, brands: sites.brands, blocklistSize: blocklist.size };
+  /**
+   * Вердикт для адреса целиком. Кроме имени сайта смотрит на запись с
+   * собакой: steamcommunity.com@чужой-сайт.ru — всё, что стоит до
+   * «@», браузер отбрасывает, и открывается чужой сайт. Честные сайты так
+   * не пишут.
+   */
+  function classifyUrl(rawUrl) {
+    let u;
+    try {
+      u = new URL(rawUrl);
+    } catch {
+      return result('none');
+    }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return result('none');
+    const v = classify(u.hostname);
+    if (!u.username || v.level === 'genuine' || v.related || v.level === 'block') return v;
+
+    let user;
+    try {
+      user = decodeURIComponent(u.username).toLowerCase();
+    } catch {
+      return v;
+    }
+    if (!/^[^\s/@]+$/.test(user)) return v;
+    const asHost = toUnicode(user);
+    const off = user.includes('.') ? findOfficial(user) : null;
+    const name = off ? null : looseBrand(asHost);
+    if (!off && !name) return v;
+    const brand = off ? off.brand : name.brand;
+    const officialDomain = off ? off.domain : officialDomainFor(name);
+    const host = u.hostname.toLowerCase().replace(/\.$/, '');
+    if (isIpOrLocal(host) && !host.includes('.')) return v;
+    const parts = splitDomain(psl, host);
+    const hostUnicode = toUnicode(host);
+    const asciiLabels = host.split('.');
+    const domainAscii = parts
+      ? asciiLabels.slice(asciiLabels.length - parts.domain.split('.').length).join('.')
+      : host;
+    return result('block', {
+      host,
+      hostUnicode,
+      shown: `${asHost}@${hostUnicode}`,
+      domain: domainAscii,
+      domainUnicode: parts ? parts.domain : host,
+      reason: 'userinfo',
+      brandId: brand.id,
+      brandName: brand.name,
+      type: brand.type || 'other',
+      official: officialDomain,
+      open: `https://${officialDomain}/`,
+      lure: null,
+    });
+  }
+
+  return { classify, classifyUrl, looseBrand, psl, brands: sites.brands, blocklistSize: blocklist.size };
 }

@@ -1,0 +1,15 @@
+{
+  "_comment": "Где подделки появляются чаще всего. Само по себе ничего не значит: учитывается, только когда в адресе уже стоит имя защищаемого сайта рядом с незнакомым словом. free_hosting — бесплатные хостинги, где адрес вида имя.хостинг получает кто угодно за минуту. cheap_zones — окончания адресов, которые раздают бесплатно или почти бесплатно.",
+  "free_hosting": [
+    "pages.dev", "workers.dev", "netlify.app", "vercel.app", "github.io", "gitlab.io",
+    "repl.co", "replit.app", "replit.dev", "deno.dev", "web.app", "firebaseapp.com",
+    "glitch.me", "herokuapp.com", "onrender.com", "surge.sh", "r2.dev",
+    "blogspot.com", "wixsite.com", "weebly.com", "webflow.io", "duckdns.org",
+    "my.id", "biz.id", "web.id", "eu.org", "co.vu"
+  ],
+  "cheap_zones": [
+    "cf", "ga", "gq", "ml", "tk",
+    "xyz", "top", "icu", "cyou", "cfd", "sbs", "click", "buzz", "vip", "club",
+    "shop", "online", "site", "live", "asia", "xin", "run", "cool", "space"
+  ]
+}
