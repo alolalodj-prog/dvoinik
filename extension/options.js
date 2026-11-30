@@ -3,7 +3,7 @@
 import {
   api, getDetector, getTrusted, removeTrusted, getAskDoubtful, setAskDoubtful, t, localizePage,
 } from './runtime.js';
-import { BLOCKLIST_URL, UPDATE_EVERY_HOURS } from './config.js';
+import { LIST_BASE_URL, LIST_FILES, UPDATE_EVERY_HOURS } from './config.js';
 import { getAutoUpdate, setAutoUpdate } from './updater.js';
 
 localizePage();
@@ -62,19 +62,22 @@ const ERRORS = {
 // Список подделок: когда обновлён, сколько записей, выключатель обновления.
 async function renderList() {
   const detector = await getDetector();
-  const { remoteList, updateStatus } = await api.storage.local.get(['remoteList', 'updateStatus']);
-  const when = remoteList
-    ? new Date(remoteList.updatedAt).toLocaleString(api.i18n.getUILanguage(), { dateStyle: 'long', timeStyle: 'short' })
-    : new Date(detector.blocklistDate + 'T00:00:00').toLocaleDateString(api.i18n.getUILanguage(), { dateStyle: 'long' });
-  $('list-status').textContent = t('optionsListStatus', [when, String(detector.blocklistSize)]);
+  const { remoteLists = {}, updateStatus } = await api.storage.local.get(['remoteLists', 'updateStatus']);
+  const lang = api.i18n.getUILanguage();
+  const downloaded = Math.max(0, ...Object.values(remoteLists).map((list) => list.updatedAt));
+  const when = downloaded
+    ? new Date(downloaded).toLocaleString(lang, { dateStyle: 'long', timeStyle: 'short' })
+    : new Date(detector.blocklistDate + 'T00:00:00').toLocaleDateString(lang, { dateStyle: 'long' });
+  const count = detector.blocklistSize + detector.archiveSize;
+  $('list-status').textContent = t('optionsListStatus', [when, String(count)]);
   $('list-status').dataset.count = String(detector.blocklistSize);
 
-  const configured = BLOCKLIST_URL !== '';
+  const configured = LIST_BASE_URL !== '';
   const on = configured && (await getAutoUpdate());
   $('auto-update').disabled = !configured;
   $('auto-update').checked = on;
   $('auto-update-hint').textContent = configured
-    ? t('optionsAutoUpdateText', [String(UPDATE_EVERY_HOURS), BLOCKLIST_URL])
+    ? t('optionsAutoUpdateText', [String(UPDATE_EVERY_HOURS), LIST_FILES.map((name) => LIST_BASE_URL + name).join(', ')])
     : t('optionsAutoUpdateOff');
   $('update-row').hidden = !on;
   const failed = on && updateStatus && !updateStatus.ok;

@@ -20,14 +20,16 @@ test('разрешений ровно три, доступа к содержим
   assert.match(manifest.content_security_policy.extension_pages, /connect-src 'self' https:\/\/raw\.githubusercontent\.com$/);
 });
 
-test('обновление списка: адрес — одна константа, сейчас пустая; если заполнена — только разрешённый сервер', async () => {
-  const { BLOCKLIST_URL, UPDATE_EVERY_HOURS } = await import('../../extension/config.js');
-  assert.equal(typeof BLOCKLIST_URL, 'string');
+test('обновление списков: адрес сервера — одна константа; если заполнена — только разрешённый сервер', async () => {
+  const { LIST_BASE_URL, LIST_FILES, UPDATE_EVERY_HOURS } = await import('../../extension/config.js');
+  assert.equal(typeof LIST_BASE_URL, 'string');
+  assert.deepEqual(LIST_FILES, ['blocklist.txt', 'blocklist-gpl.txt']);
   assert.ok(UPDATE_EVERY_HOURS >= 1);
-  if (BLOCKLIST_URL !== '') {
-    const u = new URL(BLOCKLIST_URL);
+  if (LIST_BASE_URL !== '') {
+    const u = new URL(LIST_BASE_URL);
     assert.equal(u.protocol, 'https:');
-    assert.ok(manifest.content_security_policy.extension_pages.includes(' ' + u.origin), 'сервер должен быть разрешён в manifest.json');
+    assert.ok(LIST_BASE_URL.endsWith('/'), 'адрес папки кончается косой чертой');
+    assert.ok(manifest.content_security_policy.extension_pages.split(' ').includes(u.origin), 'сервер должен быть разрешён в manifest.json');
     assert.equal(u.search + u.hash + u.username, '', 'в адресе не должно быть ничего, что отличает одного человека от другого');
   }
 });
@@ -74,7 +76,7 @@ test('в оформлении нет запрещённого', () => {
   for (const [key, { message }] of Object.entries(ru)) assert.doesNotMatch(message, /[·→←➜»]\s*$|\p{Extended_Pictographic}/u, key);
 });
 
-test('в коде расширения ровно одно обращение в сеть — за списком подделок, и нет выполнения чужого кода', () => {
+test('в коде расширения одно место обращения в сеть — за файлами списков с одного сервера, и нет выполнения чужого кода', () => {
   const sources = [
     ...readdirSync(EXT).filter((f) => f.endsWith('.js')),
     ...readdirSync(join(EXT, 'core')).map((f) => 'core/' + f),
@@ -91,7 +93,10 @@ test('в коде расширения ровно одно обращение в
     }
   }
   // Единственный запрос наружу: один и тот же для всех адрес из config.js.
-  assert.deepEqual(network, ['updater.js: fetch(BLOCKLIST_URL)']);
+  // Единственное место, откуда идёт запрос наружу: файлы списков с одного
+  // сервера, адрес складывается из двух констант config.js.
+  assert.deepEqual(network, ['updater.js: fetch(url)']);
+  assert.match(read('updater.js'), /const url = LIST_BASE_URL \+ name;/);
   const updater = read('updater.js');
   assert.match(updater, /credentials: 'omit'/);
   assert.match(updater, /redirect: 'error'/);
@@ -102,4 +107,16 @@ test('в коде расширения ровно одно обращение в
     assert.doesNotMatch(read(f), /(src|href)="(https?:)?\/\//, `${f}: внешний ресурс`);
     assert.doesNotMatch(read(f), /<script(?![^>]*src=)/, `${f}: встроенный скрипт`);
   }
+});
+
+test('данные под GPL не лежат в расширении; у скачиваемого файла есть лицензия и пометки', () => {
+  const builder = readFileSync(join(ROOT, 'tools', 'update-blocklist.mjs'), 'utf8');
+  assert.match(builder, /name: 'scamsniffer', group: 'gpl'/);
+  assert.doesNotMatch(builder, /hagezi/i, 'hagezi не используется: см. THIRD-PARTY.md');
+  assert.match(builder, /modified version of the ScamSniffer/);
+  assert.match(builder, /NO WARRANTY/);
+  assert.match(readFileSync(join(ROOT, 'licenses', 'GPL-3.0.txt'), 'utf8'), /GNU GENERAL PUBLIC LICENSE\s+Version 3/);
+  const workflow = readFileSync(join(ROOT, '.github', 'workflows', 'update-blocklist.yml'), 'utf8');
+  assert.match(workflow, /cp licenses\/GPL-3\.0\.txt out\/LICENSE-GPL-3\.0\.txt/);
+  for (const f of readdirSync(join(EXT, 'data'))) assert.doesNotMatch(f, /gpl/i, f);
 });

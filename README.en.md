@@ -56,7 +56,7 @@ It protects from sites whose **address** imitates a known one:
 - **Catch every new trick.** An address that does not contain a protected name (say, `secure-messenger-auth.com`) is an ordinary site to Dvoinik. It will also let through `name-randomword.com` unless that address is already on the known-scam list, because honest sites are named that way too.
 - **Look at page content.** If a page on an unrelated address looks like a Telegram login form, Dvoinik will not notice.
 - **Protect from scams inside real sites**: a scam channel on `t.me`, a bot, a message from “support”. The green icon only means the address is real.
-- **Keep up with the newest fakes.** Fakes live for hours or days. The list of known fakes is currently updated only together with the extension; automatic updating is prepared but switched off (see below). Even with it, no live open list knows fakes of Telegram, Fragment and the wallets well — the rules do most of the work.
+- **Keep up with the newest fakes.** Fakes live for hours or days, while the lists are refreshed every six hours and the best of them (ScamSniffer) is published with a seven-day delay. No good live open list of Telegram fakes exists today — the rules do most of the work.
 - In the first fraction of a second a fake page may start loading before the warning replaces it.
 
 Dvoinik is an extra check, not a substitute for attention and two-step verification.
@@ -89,20 +89,21 @@ Three permissions, and no access to site content at all. They add no install-tim
 |---|---|
 | `webNavigation` | To learn the address of the page you are navigating to. Without it there is nothing to compare. The browser describes this at install time as “Read your browsing history” — there is no narrower permission for seeing an address. Dvoinik neither reads nor stores history. |
 | `storage` | To keep, in your browser, the list of sites where you chose “Continue”, the settings and the downloaded list of fakes. |
-| `alarms` | A timer: “check for a list update every six hours”. While updating is off, no timer is set. |
+| `alarms` | A timer: “check for list updates every six hours”. When updating is off, no timer is set. |
 
 Not requested: access to pages or sites (`host_permissions`, content scripts),
-tabs, cookies, downloads. The code contains exactly one internet request — for
-the list of fakes, to a single address, and it is switched off. A test enforces that.
+tabs, cookies, downloads. The code has exactly one place that goes to the
+internet — for the two list files, from one server. A test enforces that.
 
 ## Privacy
 
 - Addresses are sent nowhere: comparison happens inside the browser.
 - No analytics, no identifiers, no remote code.
 - Nothing about visited sites is saved. The only things written to disk are the trusted list — when you press “Continue to this site” or turn a warning off yourself — and the “do not ask” setting. “Stay anyway” is remembered in memory until the browser closes.
-- Right now the extension makes no network requests at all: the list address in [`extension/config.js`](extension/config.js) is empty.
-- Once updating is enabled, the extension will download one list file every six hours — the same file for everyone, with no cookies, no parameters and nothing about you. The server sees only what any server sees: your IP address and that a browser made the request. It cannot learn which sites you open: comparison still happens in the browser.
+- Every six hours the extension downloads two list files — the same files for everyone, from one server (`raw.githubusercontent.com`), with no cookies, no parameters and nothing about you. The server sees only what any server sees: your IP address and that a browser made the request. It cannot learn which sites you open: comparison happens in the browser.
 - Updating can be turned off in the settings; the extension then makes no network requests at all.
+
+The same in short: [`PRIVACY.md`](PRIVACY.md).
 
 ## How the comparison works
 
@@ -140,23 +141,37 @@ Red is reserved for matches that are almost certainly deliberate. Everything els
 Lure words live in [`extension/data/lures.json`](extension/data/lures.json), cheap zones and
 free hosting in [`extension/data/zones.json`](extension/data/zones.json).
 
-5. Separately, the address is looked up in an extract of open lists of known fakes (which lists and why: [`THIRD-PARTY.md`](THIRD-PARTY.md)).
+5. Separately, the address is looked up in lists of known fakes: live lists give red, the 2024 reserve gives a question (details below and in [`THIRD-PARTY.md`](THIRD-PARTY.md)).
 
 The comparison code lives in [`extension/core/`](extension/core/) and does not depend on the browser.
 
-## Updating the list of fakes
+## Lists of known fakes
 
-Prepared, but switched off. How it works:
+There are three lists, and they carry different weight:
 
-- A scheduled build ([`.github/workflows/update-blocklist.yml`](.github/workflows/update-blocklist.yml)) assembles the list from open sources every six hours, runs the tests and puts the file on a separate `blocklist` branch.
-- The extension downloads that file if an address is set in [`extension/config.js`](extension/config.js). While it is empty, the bundled list is used.
-- What is downloaded is data only, never code. The file is checked strictly: at most 2 MB, every line a site name, a redirect or a non-text response is refused. One bad line rejects the whole file.
-- Only addresses containing the name of a protected site are taken. Real sites, `not_fake` sites and your trusted sites cannot be blocked by the list.
-- An empty, broken or half-shrunk file is not accepted: the previous list stays.
+| List | From | Where it lives | A match gives |
+|---|---|---|---|
+| Live | Phishing.Database, MetaMask, phishunt.io | inside the extension and in the downloaded `blocklist.txt` | the red warning |
+| Live, GPL | ScamSniffer | only in the downloaded `blocklist-gpl.txt` | the red warning |
+| 2024 reserve | Dogino/Discord-Phishing-URLs, frozen in October 2024 | only inside the extension, never updated | a question: “the address was on a scam list in 2024” |
+
+The old reserve never produces red on its own: in two years an address may
+have passed to an honest owner. If the rules consider the address a fake, it
+stays red.
+
+The extension's code is MIT-licensed. ScamSniffer data is GPL-3.0 and is not
+part of the extension: it is a separate file on the `blocklist` branch with
+its own notice and licence text. The extension only downloads it and reads it
+as data.
+
+### Updating
+
+- A scheduled build ([`.github/workflows/update-blocklist.yml`](.github/workflows/update-blocklist.yml)) assembles both live files every six hours, removes everything found in a fresh Majestic Million, checks them and puts them on a separate `blocklist` branch. The ScamSniffer file is rebuilt once a day, as the source asks.
+- Every six hours the extension downloads these two files from one server (the address is in [`extension/config.js`](extension/config.js)). Updating is on by default and can be turned off in the settings.
+- What is downloaded is data only, never code. Each file is checked strictly: at most 2 MB, every line a site name, a redirect or a non-text response is refused. One bad line rejects the whole file.
+- Only addresses containing the name of a protected site are taken. Real sites, `not_fake` sites and your trusted sites cannot be blocked by a list.
+- An empty, broken or half-shrunk file (compared with the previously downloaded one) is not accepted: the previous one stays. The files are checked independently.
 - The settings page has a switch and a line “List updated: …, entries: …”.
-
-To enable: put the address into `BLOCKLIST_URL`. The `raw.githubusercontent.com`
-server is already allowed in `manifest.json`; another server must be allowed there too.
 
 ## False positives
 
@@ -193,7 +208,8 @@ Real scam sites are never opened.
 | Known fakes | [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) | MIT |
 | Known fakes | [MetaMask eth-phishing-detect](https://github.com/MetaMask/eth-phishing-detect) | DBAD 1.2 |
 | Known fakes | [phishunt.io](https://phishunt.io/) | CC0 1.0 |
-| Known fakes | [Dogino/Discord-Phishing-URLs](https://github.com/Dogino/Discord-Phishing-URLs) | Unlicense |
+| Known fakes, separate file | [ScamSniffer scam-database](https://github.com/scamsniffer/scam-database) | GPL-3.0 |
+| 2024 reserve | [Dogino/Discord-Phishing-URLs](https://github.com/Dogino/Discord-Phishing-URLs) | Unlicense |
 | Popular sites (tests only) | [Majestic Million](https://majestic.com/reports/majestic-million) | CC BY 3.0 |
 
 Details in [`THIRD-PARTY.md`](THIRD-PARTY.md).
@@ -204,7 +220,7 @@ Adding a site takes no programming: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licence
 
-[MIT](LICENSE).
+[MIT](LICENSE) for the code. The downloadable `blocklist-gpl.txt` on the `blocklist` branch is under the GNU GPL, version 3; it is not part of the extension.
 
 The project is not affiliated with Telegram, Fragment, TON, Valve, Discord or the
 wallet makers. Their names are used only to say what is being protected.

@@ -40,8 +40,8 @@ export function parseList(text) {
 /**
  * Полная проверка обновления. Возвращает имена, которые берём в работу.
  *   detector      — детектор расширения (знает защищаемые сайты и not_fake)
- *   previousCount — сколько записей было в прошлом скачанном списке
- *                   (или во встроенном, если ещё ничего не скачивали)
+ *   previousCount — сколько записей было в прошлом скачанном файле того же
+ *                   вида (0, если этот файл ещё ни разу не скачивали)
  */
 export function checkUpdate(text, detector, previousCount) {
   const hosts = parseList(text);

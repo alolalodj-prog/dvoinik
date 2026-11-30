@@ -56,7 +56,9 @@ function isIpOrLocal(host) {
   return false;
 }
 
-export function createDetector({ pslText, sites, lures, zones = {}, blocklistText = '', extraBlocklist = [] }) {
+export function createDetector({
+  pslText, sites, lures, zones = {}, blocklistText = '', archiveText = '', extraBlocklist = [],
+}) {
   const psl = parsePsl(pslText);
 
   const official = new Map(); // домен -> { brand, role }
@@ -133,6 +135,14 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
   const bundledSize = blocklist.size;
   // Скачанное обновление списка: только добавляет адреса к встроенным.
   for (const h of extraBlocklist) blocklist.add(h);
+  // Старый запас: адреса, которые были в списках мошеннических в 2024 году.
+  // С тех пор адрес мог перейти к честному владельцу, поэтому совпадение с
+  // запасом — только вопрос, красного оно не даёт.
+  const archive = new Set();
+  for (const line of archiveText.split('\n')) {
+    const h = line.trim();
+    if (h && !h.startsWith('#')) archive.add(h);
+  }
 
   function findOfficial(asciiHost) {
     const labels = asciiHost.split('.');
@@ -685,6 +695,16 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
       });
     }
 
+    if (!finding || finding.level !== 'block') {
+      const archived = archive.has(host) || archive.has(domainAscii) || archive.has(host.replace(/^www\./, ''));
+      if (archived && !finding) {
+        const loose = looseBrand(hostUnicode);
+        if (loose) {
+          return verdict({ level: 'warn', reason: 'archive', brand: loose.brand, official: officialDomainFor(loose) });
+        }
+      }
+    }
+
     return finding ? verdict(finding) : result('none', { host });
   }
 
@@ -752,6 +772,7 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
     classify, classifyUrl, looseBrand, isProtected, psl,
     brands: sites.brands,
     blocklistSize: blocklist.size,
+    archiveSize: archive.size,
     bundledSize,
     blocklistDate,
   };

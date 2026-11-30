@@ -12,11 +12,8 @@ import { join } from 'node:path';
 import { startBrowser, waitForWarning, eventually, EXTENSION } from './helpers.mjs';
 
 const many = (n, tag = '') => Array.from({ length: n }, (_, i) => `my-telegram-chat${tag}-${i}.example`);
-// Новый список сравнивается по размеру со встроенным, поэтому «хороший»
-// делаем той же величины, а «похудевший» — в десять раз меньше.
-const BUNDLED = readFileSync(join(EXTENSION, 'data', 'blocklist.txt'), 'utf8')
-  .split('\n').filter((l) => l && !l.startsWith('#')).length;
-const N = BUNDLED;
+const N = 400;
+const GPL = ['# Второй файл', ...many(150, '-gpl')].join('\n') + '\n';
 const GOOD = ['# Список для теста', ...many(N), 'telegram.org', 'steampay.com', 'plain-blog.example'].join('\n') + '\n';
 
 let b;
@@ -27,6 +24,7 @@ const seen = []; // запросы за списком: что именно ра
 
 const RESPONSES = {
   good: (res) => res.end(GOOD),
+  'gpl-down': (res) => res.end(GOOD), // первый файл исправен, второго нет
   garbage: (res) => res.end(many(N).join('\n') + '\n<script>alert(1)</script>\n'),
   huge: (res) => res.end('a-telegram-x.example\n'.repeat(150000)), // около 3 МБ
   empty: (res) => res.end(''),
@@ -48,6 +46,18 @@ const RESPONSES = {
 before(async () => {
   server = createServer((req, res) => {
     seen.push({ url: req.url, headers: req.headers });
+    // Второй файл (из источников под GPL) в этих тестах всегда исправен,
+    // кроме режима gpl-down: так видно, что файлы проверяются по отдельности.
+    if (req.url === '/lists/blocklist-gpl.txt') {
+      if (mode === 'gpl-down') {
+        res.writeHead(404, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' });
+        res.end('Not Found');
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' });
+      res.end(GPL);
+      return;
+    }
     if (req.url === '/elsewhere.txt') {
       res.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' });
       res.end(GOOD);
@@ -64,7 +74,7 @@ before(async () => {
   copy = mkdtempSync(join(tmpdir(), 'dvoinik-update-'));
   cpSync(EXTENSION, copy, { recursive: true });
   const config = readFileSync(join(copy, 'config.js'), 'utf8')
-    .replace("BLOCKLIST_URL = ''", `BLOCKLIST_URL = '${origin}/list.txt'`);
+    .replace("LIST_BASE_URL = ''", `LIST_BASE_URL = '${origin}/lists/'`);
   assert.ok(config.includes(origin));
   writeFileSync(join(copy, 'config.js'), config);
   const manifest = JSON.parse(readFileSync(join(copy, 'manifest.json'), 'utf8'));
@@ -89,14 +99,19 @@ async function openOptions() {
   return page;
 }
 
+// Нажимает «Проверить сейчас» и возвращает, что получилось с каждым файлом.
 async function checkNow(page, as) {
   mode = as;
   await page.evaluate(() => delete document.documentElement.dataset.updated);
   await page.locator('#update-now').click();
   await page.waitForSelector('html[data-updated="1"]');
+  const { updateStatus, remoteLists = {} } = await stored();
   return {
-    error: await page.locator('#update-result').getAttribute('data-error'),
+    main: updateStatus.files['blocklist.txt'],
+    gpl: updateStatus.files['blocklist-gpl.txt'],
+    shown: await page.locator('#update-result').getAttribute('data-error'),
     count: Number(await page.locator('#list-status').getAttribute('data-count')),
+    lists: remoteLists,
   };
 }
 
@@ -120,7 +135,7 @@ test('обновление включено: расписание заведен
   assert.deepEqual(seen, [], 'сразу после установки расширение никуда не обращается');
 });
 
-test('плохие ответы отвергаются, расширение остаётся на прежнем списке', async () => {
+test('плохие ответы отвергаются по отдельности: второй файл принимается, первый остаётся прежним', async () => {
   const page = await openOptions();
   const bundled = Number(await page.locator('#list-status').getAttribute('data-count'));
   assert.ok(bundled > 100);
@@ -128,35 +143,40 @@ test('плохие ответы отвергаются, расширение о�
     ['garbage', 'bad-line'],
     ['huge', 'too-big'],
     ['empty', 'empty'],
-    ['shrunk', 'shrunk'],
     ['error', 'http'],
     ['html', 'not-text'],
     ['redirect', 'network'],
   ]) {
     const r = await checkNow(page, as);
-    assert.equal(r.error, error, as);
-    assert.equal(r.count, bundled, as);
-    assert.equal((await stored()).remoteList, undefined, as);
-    assert.match(await page.locator('#update-result').textContent(), /Работает прежний список/);
+    assert.deepEqual(r.main, { ok: false, error }, as);
+    assert.equal(r.shown, error, as);
+    assert.equal(r.lists['blocklist.txt'], undefined, as);
+    // Исправный второй файл при этом принят.
+    assert.deepEqual(r.gpl, { ok: true, count: 150 }, as);
+    assert.equal(r.count, bundled + 150, as);
+    assert.match(await page.locator('#update-result').textContent(), /Работают прежние списки/);
   }
   // За переадресацией расширение не пошло.
   assert.ok(!seen.some((r) => r.url === '/elsewhere.txt'));
   assert.equal(await isBlocked('my-telegram-chat-7.example'), false);
+  assert.equal(await isBlocked('my-telegram-chat-gpl-7.example'), true);
   await page.close();
 });
 
 test('хороший список принимается: новые подделки останавливаются, честные сайты — нет', async () => {
   const page = await openOptions();
   const before = Number(await page.locator('#list-status').getAttribute('data-count'));
+  // Первое скачивание: сравнивать не с чем, встроенный список не в счёт.
   const r = await checkNow(page, 'good');
-  assert.equal(r.error, '');
+  assert.deepEqual(r.main, { ok: true, count: N });
+  assert.equal(r.shown, '');
   assert.equal(r.count, before + N);
   assert.match(await page.locator('#list-status').textContent(), /^Список обновлён: .*20\d\d.*, записей: \d+\.$/);
 
-  const { remoteList } = await stored();
-  assert.equal(remoteList.hosts.length, N);
+  const hosts = r.lists['blocklist.txt'].hosts;
+  assert.equal(hosts.length, N);
   // Настоящий сайт, сайт из not_fake и посторонний адрес в работу не взяты.
-  for (const h of ['telegram.org', 'steampay.com', 'plain-blog.example']) assert.ok(!remoteList.hosts.includes(h), h);
+  for (const h of ['telegram.org', 'steampay.com', 'plain-blog.example']) assert.ok(!hosts.includes(h), h);
 
   const fake = await b.context.newPage();
   await fake.goto(b.site('my-telegram-chat-7.example')).catch(() => {});
@@ -169,11 +189,16 @@ test('хороший список принимается: новые подде�
   assert.equal(new URL(real.url()).hostname, 'telegram.org');
   await real.close();
 
-  // После хорошего списка плохой его не затирает.
+  // Похудевший список сравнивается с прошлым скачанным и не затирает его.
   const again = await checkNow(page, 'shrunk');
-  assert.equal(again.error, 'shrunk');
+  assert.deepEqual(again.main, { ok: false, error: 'shrunk' });
+  assert.equal(again.lists['blocklist.txt'].hosts.length, N);
   assert.equal(again.count, before + N);
-  assert.equal((await stored()).remoteList.hosts.length, N);
+  // Второй файл пропал с сервера — остаётся его прежняя версия.
+  const down = await checkNow(page, 'gpl-down');
+  assert.deepEqual(down.main, { ok: true, count: N });
+  assert.deepEqual(down.gpl, { ok: false, error: 'http' });
+  assert.equal(down.lists['blocklist-gpl.txt'].hosts.length, 150);
   await page.close();
 });
 
@@ -185,9 +210,9 @@ test('доверенный сайт списком закрыть нельзя',
 });
 
 test('запрос за списком ничего не говорит о человеке', () => {
-  assert.ok(seen.length >= 8);
+  assert.ok(seen.length >= 16);
   for (const r of seen) {
-    assert.equal(r.url, '/list.txt', 'адрес один и тот же, без параметров');
+    assert.ok(['/lists/blocklist.txt', '/lists/blocklist-gpl.txt'].includes(r.url), 'адреса одни и те же, без параметров: ' + r.url);
     assert.equal(r.headers.cookie, undefined);
     assert.equal(r.headers.referer, undefined);
     assert.equal(r.headers.authorization, undefined);
@@ -200,7 +225,7 @@ test('запрос за списком ничего не говорит о че�
 test('выключатель: с выключенным обновлением расширение в сеть не выходит совсем', async () => {
   const page = await openOptions();
   assert.equal(await page.locator('#auto-update').isChecked(), true);
-  assert.match(await page.locator('#auto-update-hint').textContent(), /один и тот же для всех файл: http:\/\/127\.0\.0\.1:\d+\/list\.txt/);
+  assert.match(await page.locator('#auto-update-hint').textContent(), /одни и те же для всех: http:\/\/127\.0\.0\.1:\d+\/lists\/blocklist\.txt, http:\/\/127\.0\.0\.1:\d+\/lists\/blocklist-gpl\.txt/);
   await page.locator('#auto-update').uncheck();
   await eventually(async () => assert.equal((await stored()).autoUpdate, false));
   await eventually(async () => {

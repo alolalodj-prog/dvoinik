@@ -129,6 +129,48 @@ test('список известных подделок', () => {
   assert.equal(d2.classify('discord.me').level, 'none');
 });
 
+test('старый запас 2024 года даёт вопрос, а не красный', () => {
+  const make = (blocklistText, archiveText) => createDetector({
+    pslText: readData('public_suffix_list.dat'),
+    sites: JSON.parse(readData('sites.json')),
+    lures: JSON.parse(readData('lures.json')),
+    zones: JSON.parse(readData('zones.json')),
+    blocklistText,
+    archiveText,
+  });
+  const d = make('', '# запас\nmy-discord-chat.example\nplain-old.example\ndiscord-nitro.example\ndiscord.me\n');
+  const v = d.classify('my-discord-chat.example');
+  assert.equal(v.level, 'warn');
+  assert.equal(v.reason, 'archive');
+  assert.equal(v.brandId, 'discord');
+  assert.equal(v.official, 'discord.com');
+  assert.equal(d.classify('www.my-discord-chat.example').level, 'warn');
+  // Без имени защищаемого сайта спрашивать не о чем.
+  assert.equal(d.classify('plain-old.example').level, 'none');
+  // Если подделкой адрес считают правила, он остаётся красным, причина — правило.
+  assert.equal(d.classify('discord-nitro.example').level, 'block');
+  assert.equal(d.classify('discord-nitro.example').reason, 'combo');
+  // Честный сайт из not_fake запасом не задеть.
+  assert.equal(d.classify('discord.me').level, 'none');
+  // Живой список сильнее запаса.
+  const both = make('my-discord-chat.example\n', 'my-discord-chat.example\n');
+  assert.equal(both.classify('my-discord-chat.example').level, 'block');
+  assert.equal(d.archiveSize, 4);
+});
+
+test('встроенные списки: формат, отсутствие настоящих сайтов, запас не пересекается с живым', () => {
+  const live = new Set(lines('../../extension/data/blocklist.txt'));
+  const old = lines('../../extension/data/archive-2024.txt');
+  assert.ok(old.length > 100);
+  for (const h of old) {
+    assert.match(h, /^[a-z0-9.-]+$/);
+    assert.ok(!live.has(h), h);
+    assert.ok(!det.isProtected(h), h);
+  }
+  assert.match(readData('archive-2024.txt'), /Unlicense/);
+  assert.doesNotMatch(readData('blocklist.txt') + readData('archive-2024.txt'), /GPL|ScamSniffer|HaGeZi/i, 'данные под GPL внутрь расширения не кладём');
+});
+
 test('собранный список подделок: формат и отсутствие настоящих сайтов', () => {
   const hosts = lines('../../extension/data/blocklist.txt');
   assert.ok(hosts.length > 100);

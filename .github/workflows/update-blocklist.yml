@@ -1,20 +1,34 @@
-# Сборка списка известных подделок по расписанию.
+# Сборка списков известных подделок по расписанию.
 #
-# Раз в шесть часов собирает список из открытых источников (tools/update-blocklist.mjs),
-# прогоняет тесты и кладёт готовый файл в отдельную ветку blocklist. В ветке
-# всегда ровно один коммит: история основного кода не засоряется.
+# Раз в шесть часов собирает списки из открытых источников
+# (tools/update-blocklist.mjs), проверяет их тем же кодом, что и расширение,
+# и кладёт готовые файлы в отдельную ветку blocklist. В ветке всегда ровно
+# один коммит: история основного кода не засоряется.
 #
-# Расширение скачивает файл по адресу
-#   https://raw.githubusercontent.com/<владелец>/<репозиторий>/blocklist/blocklist.txt
-# — этот адрес вписывается в extension/config.js (BLOCKLIST_URL), когда
-# обновление решено включить. Пока константа пустая, файл никто не скачивает.
+#   blocklist.txt      — из источников со свободными лицензиями
+#   blocklist-gpl.txt  — из ScamSniffer (GPL-3.0); распространяется отдельно,
+#                        со своей лицензией, в расширение не входит.
+#                        ScamSniffer просит скачивать его список не чаще раза
+#                        в сутки, поэтому этот файл пересобирается раз в сутки.
+#
+# Расширение скачивает файлы из папки
+#   https://raw.githubusercontent.com/<владелец>/<репозиторий>/blocklist/
+# — этот адрес вписан в extension/config.js (LIST_BASE_URL).
 #
 # Сами сайты из списков здесь не открываются: скачиваются только файлы списков.
+#
+# GitHub выключает сборку по расписанию в открытом репозитории, если в нём
+# 60 дней не было активности. Считается ли активностью отправка в ветку
+# blocklist, в документации не сказано. Поэтому раз в месяц сборка обновляет
+# ещё и встроенный список в основной ветке (один коммит в месяц). Если
+# GitHub всё же пришлёт письмо о выключении — сборку нужно включить заново
+# на вкладке Actions.
 name: Список подделок
 
 on:
   schedule:
     - cron: '17 */6 * * *'
+    - cron: '43 4 1 * *'
   workflow_dispatch:
 
 permissions:
@@ -27,7 +41,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -35,35 +49,90 @@ jobs:
         with:
           node-version: 22
 
-      - name: Собрать список
-        run: node tools/update-blocklist.mjs
+      # Прошлая опубликованная версия. На первом запуске ветки ещё нет —
+      # тогда папка prev остаётся пустой, и сравнивать не с чем.
+      - name: Взять прошлую версию из ветки blocklist
+        run: |
+          mkdir -p prev out
+          if git ls-remote --exit-code --heads origin blocklist >/dev/null 2>&1; then
+            git fetch --quiet --depth=1 origin blocklist
+            for f in blocklist.txt blocklist-gpl.txt; do
+              git show "FETCH_HEAD:$f" > "prev/$f" 2>/dev/null || rm -f "prev/$f"
+            done
+            echo "прошлая версия: $(ls prev | tr '\n' ' ')"
+          else
+            echo "ветки blocklist ещё нет — первый запуск"
+          fi
 
-      # Тесты проверяют собранный файл: формат, отсутствие настоящих сайтов,
-      # ноль пометок на первых 10 000 популярных сайтов.
+      # Свежий миллион популярных сайтов: всё, что в нём есть, из списков
+      # выбрасывается (кроме файла проверенных исключений). В репозиторий
+      # миллион не попадает.
+      - name: Скачать список популярных сайтов Majestic
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/majestic_million.csv" https://downloads.majestic.com/majestic_million.csv
+          lines=$(wc -l < "$RUNNER_TEMP/majestic_million.csv")
+          echo "строк: $lines"
+          test "$lines" -gt 900000
+
+      # Список под GPL пересобираем раз в сутки (утренний запуск), вручную
+      # или если его ещё нет. В остальных запусках берём прошлую версию.
+      - name: Решить, пересобирать ли файл под GPL
+        id: gpl
+        run: |
+          if [ ! -s prev/blocklist-gpl.txt ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%H)" = "06" ]; then
+            echo "rebuild=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "rebuild=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Собрать списки
+        run: |
+          set -e
+          common="--no-archive --popular $RUNNER_TEMP/majestic_million.csv --known tests/fixtures/known-fakes-in-popular.txt"
+          if [ "${{ steps.gpl.outputs.rebuild }}" = "yes" ]; then
+            node tools/update-blocklist.mjs $common --out out/blocklist.txt --gpl-out out/blocklist-gpl.txt
+          else
+            node tools/update-blocklist.mjs $common --out out/blocklist.txt
+            cp prev/blocklist-gpl.txt out/blocklist-gpl.txt
+          fi
+
       - name: Тесты
         run: node --test tests/unit/
 
-      - name: Не публиковать резко похудевший список
+      # Та же проверка, которой расширение встречает скачанный файл, плюс
+      # сравнение с прошлой версией: вдвое похудевший список не публикуем.
+      - name: Проверить собранные файлы
         run: |
-          new=$(grep -vc '^#' extension/data/blocklist.txt)
-          old=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/blocklist/blocklist.txt" | grep -vc '^#' || echo 0)
-          echo "было: $old, стало: $new"
-          if [ "$new" -lt 100 ] || [ $((new * 2)) -lt "$old" ]; then
-            echo "Список подозрительно короткий — не публикуем."
-            exit 1
-          fi
+          node tools/check-list.mjs out/blocklist.txt --previous prev/blocklist.txt
+          node tools/check-list.mjs out/blocklist-gpl.txt --previous prev/blocklist-gpl.txt
 
-      - name: Положить файл в ветку blocklist
+      - name: Положить файлы в ветку blocklist
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir out
-          cp extension/data/blocklist.txt out/blocklist.txt
+          cp licenses/GPL-3.0.txt out/LICENSE-GPL-3.0.txt
           cp THIRD-PARTY.md out/THIRD-PARTY.md
+          cp tools/blocklist-branch-readme.md out/README.md
           cd out
           git init -q -b blocklist
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
-          git commit -q -m "Список подделок: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git commit -q -m "Списки подделок: $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" blocklist
+
+      # Раз в месяц: обновить встроенный список в основной ветке.
+      - name: Обновить встроенный список (раз в месяц)
+        if: github.event.schedule == '43 4 1 * *'
+        run: |
+          cp out/blocklist.txt extension/data/blocklist.txt
+          node --test tests/unit/
+          if git diff --quiet -- extension/data/blocklist.txt; then
+            echo "встроенный список не изменился"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add extension/data/blocklist.txt
+          git commit -q -m "Встроенный список подделок: $(date -u +%Y-%m-%d)"
+          git push -q origin HEAD:${{ github.event.repository.default_branch }}

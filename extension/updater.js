@@ -5,7 +5,7 @@
 // Запрос один и тот же для всех: без cookie, без адреса страницы, без
 // каких-либо сведений о человеке и о сайтах, которые он открывает.
 import { api, getDetector } from './runtime.js';
-import { BLOCKLIST_URL, UPDATE_EVERY_HOURS } from './config.js';
+import { LIST_BASE_URL, LIST_FILES, UPDATE_EVERY_HOURS } from './config.js';
 import { checkUpdate, ListError, MAX_BYTES } from './core/listupdate.js';
 
 export const UPDATE_PERIOD_MS = UPDATE_EVERY_HOURS * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ export async function setAutoUpdate(on) {
 
 /** Включено ли обновление: адрес заполнен и человек его не выключил. */
 export async function updatesEnabled() {
-  return BLOCKLIST_URL !== '' && (await getAutoUpdate());
+  return LIST_BASE_URL !== '' && (await getAutoUpdate());
 }
 
 // Читает ответ не дальше разрешённого размера: огромный файл не дочитываем.
@@ -55,42 +55,55 @@ async function readCapped(response) {
   }
 }
 
+// Скачивает и проверяет один файл. Бросает ListError, если что-то не так.
+async function download(name, previousCount) {
+  const url = LIST_BASE_URL + name;
+  let response;
+  try {
+    response = await fetch(url, {
+      credentials: 'omit', // без cookie
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      redirect: 'error', // переадресация на другой адрес — отказ
+    });
+  } catch {
+    throw new ListError('network');
+  }
+  if (response.redirected || response.status !== 200) throw new ListError('http');
+  if (!(response.headers.get('content-type') || '').toLowerCase().startsWith('text/plain')) {
+    throw new ListError('not-text');
+  }
+  const text = await readCapped(response);
+  return checkUpdate(text, await getDetector(), previousCount);
+}
+
 /**
- * Скачивает и проверяет список. При любой ошибке остаёмся на прежнем.
- * Возвращает { ok, error?, count? }.
+ * Скачивает и проверяет все файлы списков. Каждый файл — сам по себе: при
+ * любой ошибке остаёмся на его прежней версии, второй файл это не задевает.
+ * Возвращает { ok, error?, files }.
  */
 export async function updateNow() {
   if (!(await updatesEnabled())) return { ok: false, error: 'off' };
   const checkedAt = Date.now();
-  try {
-    let response;
+  const { remoteLists = {} } = await api.storage.local.get('remoteLists');
+  const lists = { ...remoteLists };
+  const files = {};
+  for (const name of LIST_FILES) {
     try {
-      response = await fetch(BLOCKLIST_URL, {
-        credentials: 'omit', // без cookie
-        referrerPolicy: 'no-referrer',
-        cache: 'no-store',
-        redirect: 'error', // переадресация на другой адрес — отказ
-      });
-    } catch {
-      throw new ListError('network');
+      // «Похудел ли список» сравниваем с прошлым скачанным файлом того же вида.
+      const previous = remoteLists[name] ? remoteLists[name].hosts.length : 0;
+      const hosts = await download(name, previous);
+      lists[name] = { hosts, updatedAt: checkedAt };
+      files[name] = { ok: true, count: hosts.length };
+    } catch (err) {
+      files[name] = { ok: false, error: err instanceof ListError ? err.code : 'internal' };
     }
-    if (response.redirected || response.status !== 200) throw new ListError('http');
-    if (!(response.headers.get('content-type') || '').toLowerCase().startsWith('text/plain')) {
-      throw new ListError('not-text');
-    }
-    const text = await readCapped(response);
-    const detector = await getDetector();
-    const { remoteList } = await api.storage.local.get('remoteList');
-    const previous = remoteList ? remoteList.hosts.length : detector.bundledSize;
-    const hosts = checkUpdate(text, detector, previous);
-    await api.storage.local.set({
-      remoteList: { hosts, updatedAt: checkedAt },
-      updateStatus: { checkedAt, ok: true },
-    });
-    return { ok: true, count: hosts.length };
-  } catch (err) {
-    const error = err instanceof ListError ? err.code : 'internal';
-    await api.storage.local.set({ updateStatus: { checkedAt, ok: false, error } });
-    return { ok: false, error };
   }
+  // Файлы, которых больше нет в LIST_FILES, не храним.
+  for (const name of Object.keys(lists)) if (!LIST_FILES.includes(name)) delete lists[name];
+  const firstError = Object.values(files).find((f) => !f.ok)?.error;
+  const status = { checkedAt, ok: !firstError, files };
+  if (firstError) status.error = firstError;
+  await api.storage.local.set({ remoteLists: lists, updateStatus: status });
+  return { ok: status.ok, error: status.error, files };
 }

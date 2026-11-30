@@ -10,22 +10,24 @@ let detectorPromise;
 export function getDetector() {
   detectorPromise ??= (async () => {
     const read = async (file) => (await fetch(api.runtime.getURL('data/' + file))).text();
-    const [pslText, sites, lures, zones, blocklistText] = await Promise.all([
+    const [pslText, sites, lures, zones, blocklistText, archiveText] = await Promise.all([
       read('public_suffix_list.dat'),
       read('sites.json'),
       read('lures.json'),
       read('zones.json'),
       read('blocklist.txt'),
+      read('archive-2024.txt'),
     ]);
     // Скачанное обновление списка, если оно есть (см. updater.js).
-    const { remoteList } = await api.storage.local.get('remoteList');
+    const { remoteLists = {} } = await api.storage.local.get('remoteLists');
     return createDetector({
       pslText,
       sites: JSON.parse(sites),
       lures: JSON.parse(lures),
       zones: JSON.parse(zones),
       blocklistText,
-      extraBlocklist: remoteList?.hosts || [],
+      archiveText,
+      extraBlocklist: Object.values(remoteLists).flatMap((list) => list.hosts),
     });
   })();
   // Если чтение не удалось, в следующий раз пробуем заново, а не храним ошибку.
@@ -37,7 +39,7 @@ export function getDetector() {
 
 // Список обновился — в следующий раз детектор соберётся заново.
 api.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.remoteList) detectorPromise = undefined;
+  if (area === 'local' && changes.remoteLists) detectorPromise = undefined;
 });
 
 // Доверенные сайты: хранятся только в этом браузере, никуда не уходят.
@@ -159,6 +161,8 @@ export function reasonText(v) {
       return t('reasonHosting');
     case 'userinfo':
       return t('reasonUserinfo', [owner]);
+    case 'archive':
+      return t('reasonArchive');
     case 'blocklist':
       return t('reasonBlocklist');
     default:

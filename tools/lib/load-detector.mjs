@@ -11,7 +11,7 @@ export function readData(name) {
   return readFileSync(join(DATA, name), 'utf8');
 }
 
-export function loadDetector({ withBlocklist = true } = {}) {
+export function loadDetector({ withBlocklist = true, extraBlocklist = [] } = {}) {
   const blocklistPath = join(DATA, 'blocklist.txt');
   return createDetector({
     pslText: readData('public_suffix_list.dat'),
@@ -19,5 +19,7 @@ export function loadDetector({ withBlocklist = true } = {}) {
     lures: JSON.parse(readData('lures.json')),
     zones: JSON.parse(readData('zones.json')),
     blocklistText: withBlocklist && existsSync(blocklistPath) ? readFileSync(blocklistPath, 'utf8') : '',
+    archiveText: withBlocklist && existsSync(join(DATA, 'archive-2024.txt')) ? readData('archive-2024.txt') : '',
+    extraBlocklist,
   });
 }
