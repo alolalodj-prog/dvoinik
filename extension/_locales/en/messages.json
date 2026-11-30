@@ -12,7 +12,7 @@
     "message": "This is the real $1 site"
   },
   "titleWarn": {
-    "message": "Looks like $1, but it is not"
+    "message": "Looks like $1, but the address differs"
   },
   "titleBypassed": {
     "message": "Looks like a fake. You chose to stay"
@@ -111,7 +111,7 @@
     "message": "The address is on the list of real ones."
   },
   "popupWarn": {
-    "message": "Looks like $1, but it is not"
+    "message": "Looks like $1, but the address differs"
   },
   "popupWarnText": {
     "message": "The site may be honest. Still, better not to sign in here."

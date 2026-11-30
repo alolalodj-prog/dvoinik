@@ -15,6 +15,10 @@ async function currentTab() {
 
 async function tabUrl(tabId) {
   try {
+    // Адрес собственной страницы предупреждения браузер отдаёт и так;
+    // адрес чужого сайта узнаём тем же способом, что и фоновый скрипт.
+    const tab = await api.tabs.get(tabId);
+    if (tab.url) return tab.url;
     const frame = await api.webNavigation.getFrame({ tabId, frameId: 0 });
     return frame?.url || '';
   } catch {

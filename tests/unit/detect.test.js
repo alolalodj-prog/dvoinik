@@ -176,7 +176,11 @@ test('похожие знаки', () => {
 test('подсветка отличий', () => {
   const marked = (fake, real) =>
     diffAddress(fake, real).filter((p) => !p.same).map((p) => p.text);
-  assert.deepEqual(marked('telegram-login.com', 'telegram.org'), ['-login', 'c', 'm']);
+  assert.deepEqual(marked('telegram-login.com', 'telegram.org'), ['-login.com']);
+  assert.deepEqual(marked('login-telegram.org', 'telegram.org'), ['login-']);
+  assert.deepEqual(marked('te1egram-login.com', 'telegram.org'), ['1', '-login.com']);
+  assert.deepEqual(marked('stearncommunity.com', 'steamcommunity.com'), ['rn']);
+  assert.deepEqual(marked('steamcommunity.com-profile.ru', 'steamcommunity.com'), ['-profile.ru']);
   assert.deepEqual(marked('fragment.com.gift-claim.xyz', 'fragment.com'), ['.gift-claim.xyz']);
   assert.deepEqual(marked('disc0rd.com', 'discord.com'), ['0']);
   assert.deepEqual(marked('telegram.org', 'telegram.org'), []);

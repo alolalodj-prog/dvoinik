@@ -23,6 +23,10 @@ export function getDetector() {
       blocklistText,
     });
   })();
+  // Если чтение не удалось, в следующий раз пробуем заново, а не храним ошибку.
+  detectorPromise.catch(() => {
+    detectorPromise = undefined;
+  });
   return detectorPromise;
 }
 

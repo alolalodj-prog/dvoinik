@@ -7,7 +7,7 @@
   },
 
   "titleGenuine": { "ru": "Это настоящий сайт $1", "en": "This is the real $1 site" },
-  "titleWarn": { "ru": "Адрес похож на $1, но это не он", "en": "Looks like $1, but it is not" },
+  "titleWarn": { "ru": "Похоже на $1, но адрес другой", "en": "Looks like $1, but the address differs" },
   "titleBypassed": { "ru": "Похоже на подделку. Вы решили остаться", "en": "Looks like a fake. You chose to stay" },
 
   "warnTabTitle": { "ru": "Осторожно: сайт-подделка", "en": "Careful: look-alike site" },
@@ -66,7 +66,7 @@
 
   "popupGenuine": { "ru": "Это настоящий сайт $1", "en": "This is the real $1 site" },
   "popupGenuineText": { "ru": "Адрес есть в списке настоящих.", "en": "The address is on the list of real ones." },
-  "popupWarn": { "ru": "Адрес похож на $1, но это не он", "en": "Looks like $1, but it is not" },
+  "popupWarn": { "ru": "Похоже на $1, но адрес другой", "en": "Looks like $1, but the address differs" },
   "popupWarnText": {
     "ru": "Возможно, сайт честный. Но аккаунт здесь лучше не вводить.",
     "en": "The site may be honest. Still, better not to sign in here."

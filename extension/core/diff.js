@@ -1,41 +1,67 @@
-// Посимвольное сравнение двух адресов: какие знаки поддельного адреса
-// не укладываются в настоящий. Нужно, чтобы подсветить отличия.
+// Сравнение двух адресов для подсветки: какие куски поддельного адреса
+// не совпадают с настоящим.
+//
+// Обычное посимвольное сравнение здесь не годится: оно находит случайные
+// общие буквы («og» в «login» и «org») и подсветка рассыпается. Поэтому
+// сначала отрезаем общее начало и общий конец, а в середине ищем только
+// длинные общие куски.
+
+const MIN_COMMON = 3;
+
+function longestCommon(a, b) {
+  let best = { len: 0, i: 0, j: 0 };
+  let prev = new Uint16Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = new Uint16Array(b.length + 1);
+    for (let j = 1; j <= b.length; j++) {
+      if (a[i - 1] === b[j - 1]) {
+        cur[j] = prev[j - 1] + 1;
+        if (cur[j] > best.len) best = { len: cur[j], i: i - cur[j], j: j - cur[j] };
+      }
+    }
+    prev = cur;
+  }
+  return best;
+}
+
+function walk(a, b, out) {
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (
+    end < a.length - start &&
+    end < b.length - start &&
+    a[a.length - 1 - end] === b[b.length - 1 - end]
+  ) end++;
+
+  if (start) out.push({ text: a.slice(0, start).join(''), same: true });
+  const midA = a.slice(start, a.length - end);
+  const midB = b.slice(start, b.length - end);
+  if (midA.length) {
+    const common = longestCommon(midA, midB);
+    if (common.len >= MIN_COMMON) {
+      walk(midA.slice(0, common.i), midB.slice(0, common.j), out);
+      out.push({ text: midA.slice(common.i, common.i + common.len).join(''), same: true });
+      walk(midA.slice(common.i + common.len), midB.slice(common.j + common.len), out);
+    } else {
+      out.push({ text: midA.join(''), same: false });
+    }
+  }
+  if (end) out.push({ text: a.slice(a.length - end).join(''), same: true });
+}
 
 /**
  * Возвращает куски строки fake: [{ text, same }].
- * same=false — этих знаков в настоящем адресе на этом месте нет.
+ * same=false — этот кусок отличает подделку от настоящего адреса.
  */
 export function diffAddress(fake, real) {
-  const a = [...fake];
-  const b = [...real];
-  const n = a.length;
-  const m = b.length;
-  // Таблица длин наибольшей общей подпоследовательности.
-  const t = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
-    }
-  }
+  const raw = [];
+  walk([...fake], [...real], raw);
   const out = [];
-  const push = (ch, same) => {
+  for (const part of raw) {
     const last = out[out.length - 1];
-    if (last && last.same === same) last.text += ch;
-    else out.push({ text: ch, same });
-  };
-  let i = 0;
-  let j = 0;
-  while (i < n) {
-    if (j < m && a[i] === b[j]) {
-      push(a[i], true);
-      i++;
-      j++;
-    } else if (j < m && t[i][j + 1] > t[i + 1][j]) {
-      j++; // знак настоящего адреса, которого в подделке нет
-    } else {
-      push(a[i], false);
-      i++;
-    }
+    if (last && last.same === part.same) last.text += part.text;
+    else out.push({ ...part });
   }
   return out;
 }

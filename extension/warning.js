@@ -78,5 +78,9 @@ if (target && known) {
   $('stay').hidden = true;
 }
 
+// Если в этой же вкладке остановлена уже другая подделка, меняется только
+// часть адреса после #, и браузер страницу не перезагружает. Делаем это сами.
+addEventListener('hashchange', () => location.reload());
+
 document.documentElement.dataset.ready = '1';
 $('close').focus();
