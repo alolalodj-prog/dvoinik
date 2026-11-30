@@ -77,8 +77,9 @@ the warning appears; `http://discord.example/` gives the question.
 The `.example` zone is reserved, no such sites exist.
 
 Firefox: `about:debugging` → “This Firefox” → “Load Temporary Add-on” →
-`extension/manifest.json`. The manifest passes `web-ext lint`, but the extension
-has not yet been tried in Firefox itself.
+`extension/manifest.json`. The extension was checked in Firefox 161: fake,
+question, “Stay anyway”, the @ form, settings (`tests/firefox/smoke.mjs`;
+needs Firefox itself and geckodriver).
 
 ## Permissions
 

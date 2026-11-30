@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test tests/unit/",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/",
+    "test:firefox": "node tests/firefox/smoke.mjs",
     "scan": "node tools/scan-list.mjs"
   },
   "devDependencies": {

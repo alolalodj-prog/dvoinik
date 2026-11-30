@@ -79,8 +79,9 @@ My Wallet (бывший MyTonWallet), Gram Wallet, Tonhub, Steam, Discord.
 Зона `.example` зарезервирована, таких сайтов не существует.
 
 Firefox: `about:debugging` → «Этот Firefox» → «Загрузить временное дополнение» →
-файл `extension/manifest.json`. Манифест проходит проверку `web-ext lint`,
-но в самом Firefox расширение пока не испытано.
+файл `extension/manifest.json`. Расширение проверено в Firefox 161: подделка,
+вопрос, «Всё равно остаться», запись с @, настройки
+(`tests/firefox/smoke.mjs`; нужны сам Firefox и geckodriver).
 
 ## Разрешения
 
@@ -181,7 +182,8 @@ Firefox: `about:debugging` → «Этот Firefox» → «Загрузить в�
 npm install
 npx playwright install chromium
 npm test            # сравнение адресов
-npm run test:e2e    # расширение в настоящем браузере
+npm run test:e2e    # расширение в настоящем Chromium
+FIREFOX_BIN=… GECKODRIVER=… npm run test:firefox   # то же в Firefox, короче
 ```
 
 Тесты в браузере используют выдуманные имена, направленные на `127.0.0.1`,
