@@ -39,11 +39,13 @@
       "dιscord.gg",
       "steamcommunіty.com",
       "teiegram-x1.xyz",
-      "fragrnent.com"
+      "fragrnent.com",
+      "teiegramzone.com",
+      "teiegram-x.com",
+      "disc0rdservers.com",
+      "telegrarn-channels.com"
     ],
-    "warn": [
-      "teiegramzone.com"
-    ]
+    "warn": []
   },
   "typo": {
     "block": [
@@ -97,14 +99,15 @@
     "block": [
       "steamcommunity.xyz",
       "steampowered.top",
-      "keeperwallet.app"
+      "tonhub.xyz"
     ],
     "warn": [
       "telegram.xyz",
       "discord.top",
       "tonkeeper.io",
       "tonhub.app",
-      "gramwallet.com"
+      "gramwallet.com",
+      "keeperwallet.app"
     ]
   },
   "subdomain": {
@@ -127,11 +130,17 @@
     "block": [
       "steam-community.com",
       "steam-comunity.ru",
-      "keeper-wallet.com",
       "ton-keeper.com",
-      "gram-wallet.io",
       "my-ton-wallet.app",
-      "steam-community-trade.net"
+      "steam-community-trade.net",
+      "keeper-wallet.top",
+      "gram-wallet-login.com",
+      "ton-hub-airdrop.com"
+    ],
+    "warn": [
+      "keeper-wallet.com",
+      "gram-wallet.io",
+      "ton-hub.net"
     ]
   },
   "unknown-word": {
@@ -160,7 +169,6 @@
       "telegramzone.pages.dev",
       "telegramlady.cf",
       "discord-clone-demo.vercel.app",
-      "steampoweredworld.com",
       "discord-login-zone.com"
     ]
   }

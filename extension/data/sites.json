@@ -63,6 +63,7 @@
       "domains": ["keeperwallet.com", "tonkeeper.com"],
       "related": ["tonapi.io", "tonconsole.com", "tonviewer.com"],
       "names": ["tonkeeper", "keeperwallet"],
+      "phrases": ["keeperwallet"],
       "sources": [
         "https://config.ton.org/wallets-v2.json — «Keeper», about_url tonkeeper.com, мост bridge.tonapi.io",
         "https://keeperwallet.com/ — «Tonkeeper is now Keeper»; tonkeeper.com перенаправляет сюда; ссылки на docs.tonconsole.com",
@@ -90,6 +91,7 @@
       "domains": ["gramwallet.io"],
       "related": ["gramwallet.app"],
       "names": ["gramwallet"],
+      "phrases": ["gramwallet"],
       "sources": [
         "https://config.ton.org/wallets-v2.json — «Gram Wallet», about_url gramwallet.io",
         "https://gramwallet.io/ — api.gramwallet.app"
@@ -102,6 +104,7 @@
       "domains": ["tonhub.com"],
       "related": ["tonhubapi.com"],
       "names": ["tonhub"],
+      "phrases": ["tonhub"],
       "sources": [
         "https://config.ton.org/wallets-v2.json — «Tonhub», about_url tonhub.com, мост connect.tonhubapi.com"
       ]
@@ -117,8 +120,9 @@
         "steam-api.com", "steamchina.com"
       ],
       "names": ["steampowered", "steamcommunity"],
+      "phrases": ["steampowered"],
       "weak_names": ["steam"],
-      "lures": ["faceit", "valve", "tradelink", "tradeoffer", "guard"],
+      "lures": ["faceit", "valve", "tradelink", "tradeoffer", "guard", "store", "partner", "checkout"],
       "sources": [
         "https://help.steampowered.com/en/faqs/view/6639-EB3C-EC79-FF60 — «All official Steam logins are directed to the www.steampowered.com, store.steampowered.com, steamcommunity.com, or help.steampowered.com domains»",
         "https://help.steampowered.com/en/faqs/view/2EA8-4D75-DA21-31EB — steamgames.com, steamusercontent.com, steamcontent.com, steamstatic.com",
@@ -149,10 +153,19 @@
       ]
     }
   ],
-  "_not_fake": "Адреса, на которых расширение молчит, хотя по правилам спросило бы. telegram.com и telegram.hr — газеты; steamgifts.com — давний сайт розыгрышей; steampoweredgiraffe.com — музыкальная группа; steampoweredfamily.com — семейный блог; discord.me и discord.id — сторонние каталог и справочник; discord.js.org — библиотека для разработчиков; *-a.akamaihd.net — старые адреса раздачи картинок Steam (записаны по памяти, поэтому только «молчать», зелёного значка на них нет).",
+  "_not_fake": "Адреса, на которых расширение молчит, хотя по правилам спросило бы или предупредило. Зелёного значка на них нет. Почему каждый здесь — в not_fake_sources.",
+  "not_fake_sources": [
+    "telegram.com, telegram.hr — газеты (Telegram & Gazette, Вустер; Telegram, Загреб)",
+    "steamgifts.com — давний сайт розыгрышей игр со входом через Steam",
+    "steampay.com — магазин ключей для России и СНГ: https://vgtimes.ru/discounts/shops/steampay/",
+    "keeper-wallet.app — Keeper Wallet сети Waves, к Keeper (Tonkeeper) отношения не имеет: https://addons.mozilla.org/en-US/firefox/addon/waves-keeper/ (авторы Waves Technologies, сайт keeper-wallet.app), https://github.com/Keeper-Wallet/Keeper-Wallet-Extension",
+    "discord.me, discord.id — сторонние каталог серверов и справочник; discord.js.org — библиотека для разработчиков",
+    "steamcommunity-a.akamaihd.net, steamcdn-a.akamaihd.net, steamuserimages-a.akamaihd.net — старая раздача картинок Steam. Это наблюдение, а не страница компании: адреса видны в обсуждениях на steamcommunity.com",
+    "steamstore-a.akamaihd.net — старая раздача файлов магазина Steam. Тоже наблюдение: адрес стоит в стилях магазина в архиве https://github.com/SteamTracking/SteamTracking и в обсуждении https://steamcommunity.com/discussions/forum/0/1609400247645481983/"
+  ],
   "not_fake": [
     "telegram.com", "telegram.hr",
-    "steamgifts.com", "steampoweredgiraffe.com", "steampoweredfamily.com",
+    "steamgifts.com", "steampay.com", "keeper-wallet.app",
     "steamcommunity-a.akamaihd.net", "steamcdn-a.akamaihd.net", "steamstore-a.akamaihd.net", "steamuserimages-a.akamaihd.net",
     "discord.me", "discord.id", "discord.js.org"
   ],

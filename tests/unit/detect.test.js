@@ -147,6 +147,7 @@ test('список сайтов оформлен правильно', () => {
     assert.match(b.id, /^[a-z0-9-]+$/);
     assert.ok(b.name && b.domains.length > 0, b.id);
     assert.ok(b.sources?.length > 0, `${b.id}: нужны источники`);
+    for (const w of b.phrases || []) assert.ok((b.names || []).includes(w), `${b.id}: phrases должны быть среди names`);
     assert.match(b.type, /^(telegram|fragment|wallet|steam|discord|other)$/, `${b.id}: тип сайта`);
     assert.doesNotMatch(b.name, /[а-яё]/i, `${b.id}: в названии не должно быть русских слов`);
     for (const d of [...b.domains, ...(b.related || [])]) {
@@ -198,7 +199,7 @@ test('похожие знаки: любая подмена любой буквы
   assert.ok(checked > 500, String(checked));
 });
 
-test('запись с собакой: настоящий адрес перед @', () => {
+test('запись с собакой: адрес защищаемого сайта или его подделка перед @', () => {
   const v = det.classifyUrl('https://steamcommunity.com@plain-blog.example/id/x');
   assert.equal(v.level, 'block');
   assert.equal(v.reason, 'userinfo');
@@ -206,11 +207,37 @@ test('запись с собакой: настоящий адрес перед @
   assert.equal(v.official, 'steamcommunity.com');
   assert.equal(v.domain, 'plain-blog.example');
   assert.equal(v.shown, 'steamcommunity.com@plain-blog.example');
-  assert.equal(det.classifyUrl('http://telegram:pw@plain-blog.example/').level, 'block');
-  assert.equal(det.classifyUrl('https://discord.com%2Flogin@plain-blog.example/').level, 'none');
-  // Обычные имя и пароль в адресе никого не пугают.
-  assert.equal(det.classifyUrl('https://admin:secret@plain-blog.example/').level, 'none');
-  assert.equal(det.classifyUrl('ftp://steamcommunity.com@plain-blog.example/').level, 'none');
+  const red = [
+    'https://store.steampowered.com@plain-blog.example/',
+    'https://steamcommunlty.com@plain-blog.example/', // подделка перед @
+    'https://steamcommunity.com:pw@plain-blog.example/',
+    // Путь, спрятанный перед @: берём часть до первой косой черты.
+    'https://steamcommunity.com%2Ftradeoffer%2Fnew@plain-blog.example/',
+    'https://steamcommunity.com%2ftradeoffer@plain-blog.example/',
+    'https://discord.com%5Clogin@plain-blog.example/',
+    'https://discord.com%3Fa%3Db@plain-blog.example/',
+    'https://t.me\u2215joinchat@plain-blog.example/', // знак, похожий на косую черту
+    'https://telegram.org\uff0fauth@plain-blog.example/',
+    'https://web.telegram.org%2Fk%2F@plain-blog.example/',
+  ];
+  for (const url of red) {
+    const r = det.classifyUrl(url);
+    assert.equal(r.level, 'block', url);
+    assert.equal(r.reason, 'userinfo', url);
+    assert.ok(!r.shown.includes('/'), r.shown);
+  }
+  // Голое слово без точки — обычный логин в рабочей ссылке, никогда не красный.
+  const calm = [
+    'https://mytelegrambot@dev.azure.com/org/_git/repo',
+    'https://discordteam@bitbucket.org/discordteam/repo.git',
+    'http://telegram:pw@plain-blog.example/',
+    'https://steamcommunity@plain-blog.example/',
+    'https://admin:secret@plain-blog.example/',
+    'https://john.smith@plain-blog.example/', // точка есть, но это не адрес защищаемого сайта
+    'https://user%40discordmail.example@plain-blog.example/',
+    'ftp://steamcommunity.com@plain-blog.example/',
+  ];
+  for (const url of calm) assert.equal(det.classifyUrl(url).level, 'none', url);
   // Настоящий сайт остаётся настоящим.
   assert.equal(det.classifyUrl('https://user@steamcommunity.com/').level, 'genuine');
 });

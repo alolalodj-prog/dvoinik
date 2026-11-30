@@ -138,3 +138,21 @@ discordapi.pages.dev
 pythonhub.com
 buttonkeeper.com
 steamcommunity-a.akamaihd.net
+
+# --- Keeper Wallet сети Waves, школьные программы STEAM, магазины ключей
+keeper-wallet.app
+steampoweredkids.com
+thesteampoweredclassroom.com
+steampay.com
+stearnsbank.com
+steambuy.com
+steam250.com
+steamsational.com
+steamwhistle.ca
+steamboat.com
+steamboatpilot.com
+steamshipauthority.com
+steamforged.com
+web.keeper-wallet.app
+docs.keeper-wallet.app
+steamstore-a.akamaihd.net

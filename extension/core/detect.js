@@ -23,7 +23,7 @@ const ASCII_LOOKALIKE_MIN_LEN = 6;
 // «Короткий мусор» рядом с именем: telegram-a, telegram-aaa, 3telegram.
 const JUNK_MAX = 3;
 
-const LURE_RANK = { weak: 1, bait: 2, auth: 3 };
+const LURE_RANK = { own: 0, weak: 1, bait: 2, auth: 3 };
 
 /** Расстояние Дамерау — Левенштейна с отсечкой: возвращает max+1, если больше. */
 export function editDistance(a, b, max) {
@@ -85,20 +85,24 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
       const parts = splitDomain(psl, d);
       if (parts) suffixes.add(parts.suffix);
     }
+    // Имя, сложенное из обычных слов (keeper wallet, ton hub, steam powered):
+    // такое сочетание честный сайт может выбрать и сам.
+    const phrases = new Set(brand.phrases || []);
     const addName = (word, kind) =>
-      names.push({ word, skel: skeleton(word), kind, brand, suffixes });
+      names.push({ word, skel: skeleton(word), kind, brand, suffixes, phrase: phrases.has(word) });
     for (const w of brand.names || []) addName(w, w.length >= UNIQUE_LEN ? 'unique' : 'strong');
     for (const w of brand.weak_names || []) addName(w, 'weak');
   }
   // Слова-приманки конкретного сайта («nitro» для Discord). Для своего сайта
-  // они весят как слова про вход в аккаунт, для остальных — как обычные.
+  // они весят как слова про вход в аккаунт, для остальных это просто
+  // незнакомое слово (если его нет в общем списке приманок).
   const brandLures = new Map(); // id сайта -> набор слов и их скелетов
   for (const brand of sites.brands) {
     const own = new Set();
     for (const word of brand.lures || []) {
       own.add(word);
       own.add(skeleton(word));
-      addLure(word, { cls: 'bait' });
+      addLure(word, { cls: 'own' });
     }
     brandLures.set(brand.id, own);
   }
@@ -376,8 +380,22 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
     return { rank, word, own };
   }
 
+  // Чужая «своя» приманка (store для Steam рядом с именем Telegram) — просто
+  // незнакомое слово.
+  function forBrand(a) {
+    const ownSet = brandLures.get(a.name.brand.id);
+    const lures = [];
+    const unknown = [...a.unknown];
+    for (const l of a.lures) {
+      if (l.cls === 'own' && !ownSet.has(l.word)) unknown.push({ text: l.word, glued: false });
+      else lures.push(l);
+    }
+    return { ...a, lures, unknown };
+  }
+
   // Решение по регистрируемой части имени (то, что человек купил у регистратора).
-  function judgeMain(a, ctx) {
+  function judgeMain(found, ctx) {
+    const a = forBrand(found);
     const { name, match } = a;
     const { rank, word } = lureLevel(a.lures, name.brand);
     const hasUnknown = a.unknown.length > 0;
@@ -390,13 +408,8 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
     const out = (level, reason) => ({ level, reason, name, lure: word });
 
     if (match === 'confusable') {
-      if (name.kind === 'unique') return out('block', 'lookalike');
-      if (name.kind === 'strong') {
-        // Рядом с незнакомым словом (teiegramin) короткое имя могло совпасть
-        // и случайно, поэтому красный — только с дополнительным признаком.
-        if (!hasUnknown || ctx.nonAscii || zone || rank >= LURE_RANK.bait) return out('block', 'lookalike');
-        return out('warn', 'lookalike');
-      }
+      // Честные сайты не пишут teiegram и disc0rd, что бы ни стояло рядом.
+      if (name.kind !== 'weak') return out('block', 'lookalike');
       if (hasUnknown) return null;
       if (ctx.nonAscii || rank >= LURE_RANK.bait) return out('block', 'lookalike');
       if (alone && name.word.length >= ASCII_LOOKALIKE_MIN_LEN) return out('block', 'lookalike');
@@ -419,6 +432,8 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
 
     // Имя написано буква в букву (возможно, через дефис).
     if (alone) {
+      // Имя из обычных слов через дефис или в другой зоне — только вопрос.
+      if (name.phrase) return out(zone ? 'block' : 'warn', a.split ? 'split' : 'other-tld');
       if (a.split) return out('block', 'split');
       if (name.kind === 'unique') return out('block', 'other-tld');
       if (name.kind === 'strong') return out('warn', 'other-tld');
@@ -428,6 +443,13 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
 
     if (name.kind === 'unique') {
       if (!hasUnknown) return out('block', reason);
+      // steampoweredkids, thesteampoweredclassroom: «steam powered» — обычное
+      // выражение (и школьные программы STEAM). Без приманок молчим.
+      if (name.phrase) {
+        if (rank >= LURE_RANK.bait) return out('block', reason);
+        if (zone || a.lures.length > 0) return out('warn', reason);
+        return null;
+      }
       // Незнакомое слово через дефис, короткий мусор, приманки или дешёвая
       // зона — подделка. Длинное слово вплотную (steampoweredgiraffe) может
       // быть честным названием, поэтому только спрашиваем.
@@ -472,7 +494,8 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
 
   // Решение по поддомену чужого сайта: telegram.example.com сам по себе
   // подделкой не считается — так делают и честные сайты.
-  function judgeSub(a, ctx) {
+  function judgeSub(found, ctx) {
+    const a = forBrand(found);
     const { name, match } = a;
     const { rank, word } = lureLevel(a.lures, name.brand);
     const hasUnknown = a.unknown.length > 0;
@@ -671,13 +694,19 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
     } catch {
       return v;
     }
-    if (!/^[^\s/@]+$/.test(user)) return v;
-    const asHost = toUnicode(user);
-    const off = user.includes('.') ? findOfficial(user) : null;
-    const name = off ? null : looseBrand(asHost);
-    if (!off && !name) return v;
-    const brand = off ? off.brand : name.brand;
-    const officialDomain = off ? off.domain : officialDomainFor(name);
+    // Берём часть до первой косой черты (в том числе закодированной и
+    // похожих на неё знаков): steamcommunity.com%2Ftradeoffer%2Fnew@…
+    const asAddress = user.split(/[/\\?#\u2044\u2215\u29f8\uff0f\u3033\u2571\u27cb]/)[0].replace(/\.$/, '');
+    // Голое слово без точки (mytelegrambot@dev.azure.com) — обычный логин.
+    if (!/^[^\s@:]+\.[^\s@:]+$/.test(asAddress)) return v;
+    const before = classify(asAddress);
+    const off = findOfficial(asAddress);
+    // Красный — только если перед @ стоит адрес защищаемого сайта или его подделка.
+    if (!off && before.level !== 'block') return v;
+    if (!off && !before.brandId) return v;
+    const brand = off ? off.brand : sites.brands.find((x) => x.id === before.brandId);
+    const officialDomain = off ? off.domain : before.official;
+    const asHost = toUnicode(asAddress);
     const host = u.hostname.toLowerCase().replace(/\.$/, '');
     if (isIpOrLocal(host) && !host.includes('.')) return v;
     const parts = splitDomain(psl, host);
