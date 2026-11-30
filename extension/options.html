@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="optionsTitle"></title>
+  <link rel="icon" href="icons/neutral-32.png">
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <main>
+    <h1 data-i18n="optionsTitle"></h1>
+
+    <section>
+      <h2 data-i18n="optionsTrusted"></h2>
+      <p class="muted" data-i18n="optionsTrustedText"></p>
+      <p class="muted" id="trusted-empty" data-i18n="optionsTrustedEmpty" hidden></p>
+      <ul id="trusted" class="list"></ul>
+    </section>
+
+    <section>
+      <h2 data-i18n="optionsProtected"></h2>
+      <p class="muted" data-i18n="optionsProtectedText"></p>
+      <table id="brands"></table>
+    </section>
+
+    <p class="muted" id="about"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="warnTabTitle"></title>
+  <link rel="icon" href="icons/bad-32.png">
+  <link rel="stylesheet" id="variant-css" href="warning-a.css">
+  <script type="module" src="warning.js"></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow" data-i18n="warnEyebrow"></p>
+    <h1 id="headline"></h1>
+    <p class="lead" id="lead"></p>
+
+    <dl class="addresses">
+      <div class="row row-fake">
+        <dt data-i18n="warnYouOpened"></dt>
+        <dd id="fake" translate="no"></dd>
+      </div>
+      <div class="row row-real" id="real-row">
+        <dt data-i18n="warnRealAddress"></dt>
+        <dd id="real" translate="no"></dd>
+      </div>
+    </dl>
+
+    <p class="reason" id="reason"></p>
+
+    <div class="actions">
+      <button type="button" id="close" class="primary" data-i18n="btnClose"></button>
+      <button type="button" id="open-real" class="secondary" data-i18n="btnOpenReal"></button>
+    </div>
+    <p class="stay"><button type="button" id="stay" class="quiet" data-i18n="btnStay"></button></p>
+
+    <p class="note" data-i18n="warnNote"></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,161 @@
+{
+  "extName": {
+    "message": "Двойник — защита от сайтов-подделок"
+  },
+  "extShortName": {
+    "message": "Двойник"
+  },
+  "extDescription": {
+    "message": "Останавливает сайты, которые притворяются Telegram, Fragment, Steam или Discord. Сравнивает только адрес и никуда его не отправляет."
+  },
+  "titleGenuine": {
+    "message": "Это настоящий сайт $1"
+  },
+  "titleWarn": {
+    "message": "Адрес похож на $1, но это не он"
+  },
+  "titleBypassed": {
+    "message": "Похоже на подделку. Вы решили остаться"
+  },
+  "warnTabTitle": {
+    "message": "Осторожно: сайт-подделка"
+  },
+  "warnEyebrow": {
+    "message": "Двойник остановил страницу"
+  },
+  "warnHeadline": {
+    "message": "Это не настоящий сайт $1"
+  },
+  "warnHeadlineNoBrand": {
+    "message": "Этот сайт есть в списке мошеннических"
+  },
+  "warnLead": {
+    "message": "Адрес похож на настоящий, но принадлежит кому-то другому. Не вводите здесь номер телефона, код из сообщения и пароль."
+  },
+  "warnLeadNoBrand": {
+    "message": "Не вводите здесь номер телефона, код из сообщения и пароль."
+  },
+  "warnYouOpened": {
+    "message": "Вы открыли"
+  },
+  "warnRealAddress": {
+    "message": "Настоящий адрес"
+  },
+  "warnNote": {
+    "message": "Двойник сравнивает только адрес сайта. Он не читает страницы и ничего никуда не отправляет."
+  },
+  "btnClose": {
+    "message": "Закрыть вкладку"
+  },
+  "btnOpenReal": {
+    "message": "Открыть настоящий сайт"
+  },
+  "btnStay": {
+    "message": "Всё равно остаться"
+  },
+  "btnTrust": {
+    "message": "Я доверяю этому сайту"
+  },
+  "btnUntrust": {
+    "message": "Убрать из доверенных"
+  },
+  "btnRemove": {
+    "message": "Убрать"
+  },
+  "reasonEmbedded": {
+    "message": "Настоящий адрес вставлен в начало чужого. На самом деле это сайт $1."
+  },
+  "reasonLookalike": {
+    "message": "Часть букв заменена похожими знаками."
+  },
+  "reasonLookalikeForeign": {
+    "message": "Часть букв заменена похожими из другого алфавита."
+  },
+  "reasonPunycode": {
+    "message": "В адресной строке он выглядит так: $1"
+  },
+  "reasonTypo": {
+    "message": "Адрес отличается от настоящего одной-двумя буквами."
+  },
+  "reasonCombo": {
+    "message": "К настоящему имени добавлено «$1»."
+  },
+  "reasonComboPlain": {
+    "message": "К настоящему имени добавлены лишние слова."
+  },
+  "reasonOtherTld": {
+    "message": "Имя то же, но окончание адреса другое."
+  },
+  "reasonSubdomain": {
+    "message": "Имя $1 стоит в начале адреса, но сайт принадлежит $2."
+  },
+  "reasonBlocklist": {
+    "message": "Адрес есть в открытом списке известных мошеннических сайтов."
+  },
+  "statusGenuine": {
+    "message": "Настоящий"
+  },
+  "statusWarn": {
+    "message": "Сомнительный"
+  },
+  "statusBad": {
+    "message": "Похоже на подделку"
+  },
+  "statusTrusted": {
+    "message": "Доверенный"
+  },
+  "popupGenuine": {
+    "message": "Это настоящий сайт $1"
+  },
+  "popupGenuineText": {
+    "message": "Адрес есть в списке настоящих."
+  },
+  "popupWarn": {
+    "message": "Адрес похож на $1, но это не он"
+  },
+  "popupWarnText": {
+    "message": "Возможно, сайт честный. Но аккаунт здесь лучше не вводить."
+  },
+  "popupBypassedText": {
+    "message": "Вы решили остаться."
+  },
+  "popupRealAddress": {
+    "message": "Настоящий адрес:"
+  },
+  "popupTrusted": {
+    "message": "Вы доверяете этому сайту"
+  },
+  "popupTrustedText": {
+    "message": "Двойник его не проверяет."
+  },
+  "popupNone": {
+    "message": "Об этом сайте сказать нечего"
+  },
+  "popupNoneText": {
+    "message": "Он не из списка и не похож ни на один сайт из него."
+  },
+  "popupSettings": {
+    "message": "Список сайтов и доверенные"
+  },
+  "optionsTitle": {
+    "message": "Двойник"
+  },
+  "optionsTrusted": {
+    "message": "Доверенные сайты"
+  },
+  "optionsTrustedText": {
+    "message": "Сайты, которые вы сами отметили. Двойник их не проверяет. Список хранится только в этом браузере."
+  },
+  "optionsTrustedEmpty": {
+    "message": "Пока пусто."
+  },
+  "optionsProtected": {
+    "message": "Какие сайты защищены"
+  },
+  "optionsProtectedText": {
+    "message": "Настоящие адреса. Всё похожее на них, но не из этого списка, вызывает предупреждение."
+  },
+  "optionsAbout": {
+    "message": "Версия $1. Известных подделок в списке: $2. Расширение не выходит в сеть."
+  }
+}

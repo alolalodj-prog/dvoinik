@@ -1,0 +1,74 @@
+:root {
+  --bg: #ffffff;
+  --text: #141414;
+  --muted: #5c5c5c;
+  --line: #d4d4d4;
+  --ok: #17663a;
+  --warn: #8a6500;
+  --warn-bar: #d9a400;
+  --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b1b;
+    --text: #f0f0f0;
+    --muted: #a8a8a8;
+    --line: #444444;
+    --ok: #5ec08a;
+    --warn: #e6b93c;
+    --warn-bar: #d9a400;
+    --bad: #f0776d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 340px;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+main { padding: 16px 16px 14px; border-top: 6px solid var(--line); }
+main[data-state="genuine"] { border-top-color: var(--ok); }
+main[data-state="warn"] { border-top-color: var(--warn-bar); }
+main[data-state="bypassed"], main[data-state="block"] { border-top-color: var(--bad); }
+
+.status {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+main[data-state="genuine"] .status { color: var(--ok); }
+main[data-state="warn"] .status { color: var(--warn); }
+main[data-state="bypassed"] .status, main[data-state="block"] .status { color: var(--bad); }
+
+h1 { margin: 0 0 6px; font-size: 18px; line-height: 1.25; font-weight: 700; }
+.host {
+  margin: 0 0 10px;
+  font: 600 13px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+.text { margin: 0 0 10px; color: var(--muted); }
+.real { margin: 0 0 12px; }
+.real strong { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.actions { display: flex; flex-direction: column; gap: 8px; }
+button { font: inherit; cursor: pointer; border-radius: 3px; }
+.primary, .secondary { padding: 9px 12px; font-weight: 600; border: 2px solid var(--text); }
+.primary { background: var(--text); color: var(--bg); }
+.secondary { background: transparent; color: var(--text); }
+footer { padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+.quiet {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+[hidden] { display: none !important; }
+:empty:not(main) { display: none; }

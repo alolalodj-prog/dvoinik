@@ -1,0 +1,164 @@
+{
+  "_readme": "Список защищаемых сайтов. Как добавить свой — см. CONTRIBUTING.md. Каждый адрес в domains и related должен быть подтверждён страницей самой компании (поле sources). Проверено: 2026-11-30.",
+  "brands": [
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "main": "https://telegram.org/",
+      "domains": ["telegram.org", "t.me", "telegram.me"],
+      "related": [
+        "telegram.dog", "tg.dev", "telesco.pe", "telegra.ph", "stel.com",
+        "contest.com", "contest.dev", "quiz.directory", "comments.app", "cocoon.org"
+      ],
+      "names": ["telegram"],
+      "lures": ["tg"],
+      "sources": [
+        "https://telegram.org/faq — ссылки на web.telegram.org, t.me, telegra.ph, cocoon.org",
+        "https://core.telegram.org/bug-bounty — область программы: telegram.org, t.me, telegram.me, tg.dev, telesco.pe, telegra.ph, stel.com, contest.com, quiz.directory",
+        "https://core.telegram.org/api/links — «t.me can also be telegram.me, telegram.dog»",
+        "https://core.telegram.org/api/config — autologin_domains: contest.com, contest.dev",
+        "https://core.telegram.org/widgets/discussion — comments.app"
+      ]
+    },
+    {
+      "id": "fragment",
+      "name": "Fragment",
+      "main": "https://fragment.com/",
+      "domains": ["fragment.com"],
+      "weak_names": ["fragment"],
+      "lures": ["usernames", "username", "numbers", "auction", "telegram", "tg", "ton", "stars", "premium", "gift", "gifts", "nft"],
+      "sources": [
+        "https://telegram.org/faq — имена «can be bought and sold through third-party platforms like Fragment», ссылка на fragment.com",
+        "https://core.telegram.org/api/fragment",
+        "https://core.telegram.org/api/config — whitelisted_domains"
+      ]
+    },
+    {
+      "id": "ton",
+      "name": "TON",
+      "main": "https://ton.org/",
+      "domains": ["ton.org"],
+      "related": ["toncoin.org", "toncenter.com", "actonscan.com", "tonscan.org"],
+      "sources": [
+        "https://telegram.org/blog/w3-browser-mini-app-store — ссылка на ton.org",
+        "https://ton.org/ — ссылки на поддомены и tonscan.org",
+        "https://docs.ton.org/ — explorer.toncoin.org, toncenter.com, actonscan.com"
+      ]
+    },
+    {
+      "id": "walt",
+      "name": "Walt (Wallet в Telegram)",
+      "main": "https://walt.io/",
+      "domains": ["walt.io"],
+      "related": ["wallet.tg", "walletbot.me"],
+      "sources": [
+        "https://config.ton.org/wallets-v2.json — «Walt (ex. Wallet)», about_url walt.io, мост walletbot.me",
+        "https://walt.io/ — ссылки на help.wallet.tg"
+      ]
+    },
+    {
+      "id": "tonkeeper",
+      "name": "Keeper (Tonkeeper)",
+      "main": "https://keeperwallet.com/",
+      "domains": ["keeperwallet.com", "tonkeeper.com"],
+      "related": ["tonapi.io", "tonconsole.com", "tonviewer.com"],
+      "names": ["tonkeeper", "keeperwallet"],
+      "sources": [
+        "https://config.ton.org/wallets-v2.json — «Keeper», about_url tonkeeper.com, мост bridge.tonapi.io",
+        "https://keeperwallet.com/ — «Tonkeeper is now Keeper»; tonkeeper.com перенаправляет сюда; ссылки на docs.tonconsole.com",
+        "https://core.telegram.org/api/config — ton_blockchain_explorer_url: tonviewer.com"
+      ]
+    },
+    {
+      "id": "mytonwallet",
+      "name": "My Wallet (MyTonWallet)",
+      "main": "https://mywallet.io/",
+      "domains": ["mywallet.io", "mytonwallet.io"],
+      "related": ["mytonwallet.org", "mytonwallet.app", "my.tt"],
+      "names": ["mytonwallet"],
+      "sources": [
+        "https://config.ton.org/wallets-v2.json — about_url mywallet.io, connect.mytonwallet.org",
+        "https://mywallet.io/ — name «My Wallet», alternateName «MyTonWallet»; mytonwallet.io перенаправляет сюда",
+        "https://gramwallet.io/ — список собственных доменов в коде страницы: mywallet.io, mytonwallet.io, mytonwallet.org, mytonwallet.app, my.tt",
+        "https://docs.ton.org/ — пример ссылки my.tt"
+      ]
+    },
+    {
+      "id": "gramwallet",
+      "name": "Gram Wallet",
+      "main": "https://gramwallet.io/",
+      "domains": ["gramwallet.io"],
+      "related": ["gramwallet.app"],
+      "names": ["gramwallet"],
+      "sources": [
+        "https://config.ton.org/wallets-v2.json — «Gram Wallet», about_url gramwallet.io",
+        "https://gramwallet.io/ — api.gramwallet.app"
+      ]
+    },
+    {
+      "id": "tonhub",
+      "name": "Tonhub",
+      "main": "https://tonhub.com/",
+      "domains": ["tonhub.com"],
+      "related": ["tonhubapi.com"],
+      "names": ["tonhub"],
+      "sources": [
+        "https://config.ton.org/wallets-v2.json — «Tonhub», about_url tonhub.com, мост connect.tonhubapi.com"
+      ]
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "main": "https://store.steampowered.com/",
+      "domains": ["steampowered.com", "steamcommunity.com"],
+      "related": [
+        "steamgames.com", "steamusercontent.com", "steamcontent.com", "steamstatic.com",
+        "valvesoftware.com", "steamdeck.com", "steam.tv", "s.team", "steamserver.net",
+        "steam-api.com", "steamchina.com"
+      ],
+      "names": ["steampowered", "steamcommunity"],
+      "weak_names": ["steam"],
+      "sources": [
+        "https://help.steampowered.com/en/faqs/view/6639-EB3C-EC79-FF60 — «All official Steam logins are directed to the www.steampowered.com, store.steampowered.com, steamcommunity.com, or help.steampowered.com domains»",
+        "https://help.steampowered.com/en/faqs/view/2EA8-4D75-DA21-31EB — steamgames.com, steamusercontent.com, steamcontent.com, steamstatic.com",
+        "https://store.steampowered.com/ — в настройках страницы: steam.tv, partner.steamgames.com, steamsupport.valvesoftware.com",
+        "https://www.valvesoftware.com/en/about — ссылка на steamdeck.com",
+        "https://api.steampowered.com/ — ответы официального API: s.team (вход по QR), steamserver.net",
+        "https://partner.steamgames.com/doc/webapi_overview — partner.steam-api.com",
+        "https://store.steampowered.com/ — в коде магазина ссылки на about.steamchina.com"
+      ]
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "main": "https://discord.com/",
+      "domains": ["discord.com", "discordapp.com", "discord.gg"],
+      "related": [
+        "discord.gift", "discord.new", "discordapp.net", "discord.media", "discordsays.com",
+        "discordstatus.com", "discordmerch.com", "dis.gd", "discord.co", "discord.tools"
+      ],
+      "names": ["discord", "discordapp"],
+      "lures": ["nitro", "gift", "gifts"],
+      "sources": [
+        "https://discord.com/app — настройки страницы: PRIMARY_DOMAIN discord.com, MIGRATION_SOURCE_ORIGIN discordapp.com, INVITE_HOST discord.gg, GIFT_CODE_HOST discord.gift, GUILD_TEMPLATE_HOST discord.new, media.discordapp.net, latency.discord.media, discordsays.com",
+        "https://discord.com/blog/beginners-guide-to-nitro — «Nitro gifts will use the URL https://discord.gift/»",
+        "https://discord.com/ — ссылки в подвале: discordstatus.com, discordmerch.com",
+        "https://docs.discord.com/ — короткие ссылки dis.gd",
+        "https://discord.com/ — в коде приложения: discord.co, discord.tools"
+      ]
+    }
+  ],
+  "_not_fake": "Честные сайты с похожими именами, которые иначе получили бы пометку. К защищаемым компаниям отношения не имеют.",
+  "not_fake": [
+    "telegram.com", "telegram.hr",
+    "steamgifts.com",
+    "discord.me", "discord.id", "discord.js.org"
+  ],
+  "_not_typos": "Обычные слова и имена, которые отличаются от защищаемого имени одной-двумя буквами, но опечаткой не являются.",
+  "not_typos": [
+    "telegraf", "telegraph", "telegramm", "telegrama", "telegrams",
+    "dischord", "discords", "discard", "discorde", "discordapi",
+    "keplrwallet",
+    "streamcommunity", "teamcommunity", "starcommunity", "stampcommunity"
+  ]
+}

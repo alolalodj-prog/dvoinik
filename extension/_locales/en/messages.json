@@ -1,0 +1,161 @@
+{
+  "extName": {
+    "message": "Dvoinik — look-alike site protection"
+  },
+  "extShortName": {
+    "message": "Dvoinik"
+  },
+  "extDescription": {
+    "message": "Stops sites that pretend to be Telegram, Fragment, Steam or Discord. Compares the address only and never sends it anywhere."
+  },
+  "titleGenuine": {
+    "message": "This is the real $1 site"
+  },
+  "titleWarn": {
+    "message": "Looks like $1, but it is not"
+  },
+  "titleBypassed": {
+    "message": "Looks like a fake. You chose to stay"
+  },
+  "warnTabTitle": {
+    "message": "Careful: look-alike site"
+  },
+  "warnEyebrow": {
+    "message": "Dvoinik stopped this page"
+  },
+  "warnHeadline": {
+    "message": "This is not the real $1 site"
+  },
+  "warnHeadlineNoBrand": {
+    "message": "This site is on a list of known scams"
+  },
+  "warnLead": {
+    "message": "The address looks right but belongs to someone else. Do not enter your phone number, login code or password here."
+  },
+  "warnLeadNoBrand": {
+    "message": "Do not enter your phone number, login code or password here."
+  },
+  "warnYouOpened": {
+    "message": "You opened"
+  },
+  "warnRealAddress": {
+    "message": "Real address"
+  },
+  "warnNote": {
+    "message": "Dvoinik compares the site address only. It does not read pages and sends nothing anywhere."
+  },
+  "btnClose": {
+    "message": "Close tab"
+  },
+  "btnOpenReal": {
+    "message": "Open the real site"
+  },
+  "btnStay": {
+    "message": "Stay anyway"
+  },
+  "btnTrust": {
+    "message": "I trust this site"
+  },
+  "btnUntrust": {
+    "message": "Stop trusting"
+  },
+  "btnRemove": {
+    "message": "Remove"
+  },
+  "reasonEmbedded": {
+    "message": "The real address is placed at the start of someone else's. The actual site is $1."
+  },
+  "reasonLookalike": {
+    "message": "Some letters are replaced with look-alike characters."
+  },
+  "reasonLookalikeForeign": {
+    "message": "Some letters are replaced with look-alikes from another alphabet."
+  },
+  "reasonPunycode": {
+    "message": "In the address bar it looks like this: $1"
+  },
+  "reasonTypo": {
+    "message": "The address is one or two letters off the real one."
+  },
+  "reasonCombo": {
+    "message": "“$1” is added to the real name."
+  },
+  "reasonComboPlain": {
+    "message": "Extra words are added to the real name."
+  },
+  "reasonOtherTld": {
+    "message": "Same name, different ending."
+  },
+  "reasonSubdomain": {
+    "message": "The name $1 is at the start of the address, but the site belongs to $2."
+  },
+  "reasonBlocklist": {
+    "message": "The address is on a public list of known scam sites."
+  },
+  "statusGenuine": {
+    "message": "Genuine"
+  },
+  "statusWarn": {
+    "message": "Doubtful"
+  },
+  "statusBad": {
+    "message": "Looks like a fake"
+  },
+  "statusTrusted": {
+    "message": "Trusted"
+  },
+  "popupGenuine": {
+    "message": "This is the real $1 site"
+  },
+  "popupGenuineText": {
+    "message": "The address is on the list of real ones."
+  },
+  "popupWarn": {
+    "message": "Looks like $1, but it is not"
+  },
+  "popupWarnText": {
+    "message": "The site may be honest. Still, better not to sign in here."
+  },
+  "popupBypassedText": {
+    "message": "You chose to stay."
+  },
+  "popupRealAddress": {
+    "message": "Real address:"
+  },
+  "popupTrusted": {
+    "message": "You trust this site"
+  },
+  "popupTrustedText": {
+    "message": "Dvoinik does not check it."
+  },
+  "popupNone": {
+    "message": "Nothing to say about this site"
+  },
+  "popupNoneText": {
+    "message": "It is not on the list and does not resemble any site on it."
+  },
+  "popupSettings": {
+    "message": "Site list and trusted sites"
+  },
+  "optionsTitle": {
+    "message": "Dvoinik"
+  },
+  "optionsTrusted": {
+    "message": "Trusted sites"
+  },
+  "optionsTrustedText": {
+    "message": "Sites you marked yourself. Dvoinik does not check them. The list is kept in this browser only."
+  },
+  "optionsTrustedEmpty": {
+    "message": "Nothing here yet."
+  },
+  "optionsProtected": {
+    "message": "Protected sites"
+  },
+  "optionsProtectedText": {
+    "message": "The real addresses. Anything that resembles them but is not on this list triggers a warning."
+  },
+  "optionsAbout": {
+    "message": "Version $1. Known fakes on the list: $2. The extension makes no network requests."
+  }
+}

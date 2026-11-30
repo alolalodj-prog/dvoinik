@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <main id="card" data-state="loading">
+    <p class="status" id="status"></p>
+    <h1 id="headline"></h1>
+    <p class="host" id="host" translate="no"></p>
+    <p class="text" id="text"></p>
+    <p class="real" id="real-line" hidden>
+      <span data-i18n="popupRealAddress"></span>
+      <strong id="real" translate="no"></strong>
+    </p>
+    <div class="actions">
+      <button type="button" id="open-real" class="primary" data-i18n="btnOpenReal" hidden></button>
+      <button type="button" id="trust" class="secondary" data-i18n="btnTrust" hidden></button>
+      <button type="button" id="untrust" class="secondary" data-i18n="btnUntrust" hidden></button>
+    </div>
+  </main>
+  <footer>
+    <button type="button" id="settings" class="quiet" data-i18n="popupSettings"></button>
+  </footer>
+</body>
+</html>

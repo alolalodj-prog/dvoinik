@@ -1,0 +1,82 @@
+// Общие вещи для тестов в настоящем браузере.
+//
+// Все имена сайтов в тестах направлены на 127.0.0.1 (флаг host-resolver-rules),
+// а там отвечает пустая страница. Ни один запрос не уходит в интернет:
+// ни к настоящим сайтам, ни тем более к мошенническим.
+import { chromium } from 'playwright';
+import { createServer } from 'node:http';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const EXTENSION = join(ROOT, 'extension');
+
+export async function startBrowser({ lang = 'ru', colorScheme = 'light' } = {}) {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><title>пусто</title>');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+
+  const profile = mkdtempSync(join(tmpdir(), 'dvoinik-e2e-'));
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    headless: true,
+    colorScheme,
+    viewport: { width: 1280, height: 800 },
+    args: [
+      `--disable-extensions-except=${EXTENSION}`,
+      `--load-extension=${EXTENSION}`,
+      '--host-resolver-rules=MAP * 127.0.0.1',
+      `--lang=${lang}`,
+    ],
+  });
+  let [worker] = context.serviceWorkers();
+  worker ??= await context.waitForEvent('serviceworker');
+  const extensionId = new URL(worker.url()).host;
+
+  return {
+    context,
+    worker,
+    extensionId,
+    port,
+    /** Адрес пустой страницы под выдуманным именем. */
+    site: (host, path = '/') => `http://${host}:${port}${path}`,
+    ext: (path) => `chrome-extension://${extensionId}/${path}`,
+    /** Номер вкладки в браузере для открытой страницы. */
+    async tabId(page) {
+      const url = page.url();
+      return worker.evaluate(async (u) => {
+        const tabs = await chrome.tabs.query({});
+        for (const tab of tabs) {
+          try {
+            const frame = await chrome.webNavigation.getFrame({ tabId: tab.id, frameId: 0 });
+            if (frame?.url === u) return tab.id;
+          } catch {}
+        }
+        return null;
+      }, url);
+    },
+    /** Что нарисовано на значке расширения для вкладки. */
+    async badge(tabId) {
+      return worker.evaluate(async (id) => ({
+        text: await chrome.action.getBadgeText({ tabId: id }),
+        title: await chrome.action.getTitle({ tabId: id }),
+      }), tabId);
+    },
+    async close() {
+      await context.close();
+      await new Promise((resolve) => server.close(resolve));
+      rmSync(profile, { recursive: true, force: true });
+    },
+  };
+}
+
+/** Ждёт, пока вкладка окажется на странице предупреждения. */
+export async function waitForWarning(page) {
+  await page.waitForURL(/^chrome-extension:\/\/[a-z]+\/warning\.html/);
+  await page.waitForSelector('html[data-ready="1"]');
+}

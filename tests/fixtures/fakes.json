@@ -1,0 +1,108 @@
+{
+  "_readme": "Выдуманные адреса-подделки, по группе на каждое правило. block — должно быть предупреждение во весь экран, warn — жёлтая пометка. Адреса придуманы для тестов и никогда не открываются.",
+  "embedded": {
+    "block": [
+      "fragment.com.gift-claim.xyz",
+      "web.telegram.org.user-check.top",
+      "steamcommunity.com-profile.ru",
+      "t.me.join-chat.click",
+      "discord.com.nitro-claim.app",
+      "telegram-org.site",
+      "fragment-com.auction-ton.xyz",
+      "store.steampowered.com.promo.example-shop.net",
+      "tonkeeper.com.wallet-connect.cc",
+      "te1egram.org.safe-check.icu",
+      "walt.io.airdrop-now.xyz",
+      "discordapp.com-gift.ru",
+      "www.fragment.com.usernames.example-host.net"
+    ]
+  },
+  "lookalike": {
+    "block": [
+      "te1egram.org",
+      "teiegram.me",
+      "disc0rd.com",
+      "dlscord.gg",
+      "discorcl.com",
+      "stearncommunity.com",
+      "steamcornmunity.ru",
+      "steampovvered.com",
+      "tеlegram.org",
+      "disсord.com",
+      "frаgment.com",
+      "stеam-login.com",
+      "tonkeeрer.com",
+      "telegram-l0gin.net",
+      "te1egram.some-host.xyz"
+    ]
+  },
+  "typo": {
+    "block": [
+      "telegarm.org",
+      "telegrm.org",
+      "dicsord.com",
+      "discrd.com",
+      "steamcomunity.com",
+      "steamcommuntiy.ru",
+      "steampowerd.net",
+      "tonkeper.com",
+      "mytonwalet.io",
+      "telegrm-login.net"
+    ],
+    "warn": [
+      "telegrem.top",
+      "telegran.org",
+      "discorb.net",
+      "steamcomumity.xyz",
+      "telegramx.cc"
+    ]
+  },
+  "combo": {
+    "block": [
+      "telegram-login.com",
+      "telegramlogin.net",
+      "login-telegram.org",
+      "telegram-support.info",
+      "discord-nitro.shop",
+      "discordnitro.ru",
+      "discord-gift.site",
+      "steamcommunity-trade.com",
+      "steam-login.net",
+      "steamguard-verify.com",
+      "fragment-stars.app",
+      "fragment-auction.xyz",
+      "tonkeeper-airdrop.com",
+      "gramwallet-claim.org",
+      "tonhub-connect.app",
+      "telegram-login.pages.dev"
+    ],
+    "warn": [
+      "telegram-premium.shop",
+      "telegram-app.net",
+      "steam-gift.ru",
+      "steamskins.pro",
+      "telegram2025.com"
+    ]
+  },
+  "other-tld": {
+    "block": [
+      "steamcommunity.xyz",
+      "steampowered.top",
+      "keeperwallet.app"
+    ],
+    "warn": [
+      "telegram.xyz",
+      "discord.top",
+      "tonkeeper.io",
+      "tonhub.app",
+      "gramwallet.com"
+    ]
+  },
+  "subdomain": {
+    "warn": [
+      "steamcommunity.trade-offers.xyz",
+      "telegram.login-secure.top",
+      "telegram-login.example-host.net"
+    ]
+  }
+}

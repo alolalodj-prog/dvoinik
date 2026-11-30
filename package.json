@@ -1,0 +1,16 @@
+{
+  "name": "dvoinik",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser extension that stops look-alike sites pretending to be Telegram, Fragment, Steam or Discord",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/unit/",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/",
+    "scan": "node tools/scan-list.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}

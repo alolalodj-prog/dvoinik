@@ -1,0 +1,188 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { domainToASCII } from 'node:url';
+import { loadDetector, ROOT, readData } from '../../tools/lib/load-detector.mjs';
+import { createDetector, editDistance } from '../../extension/core/detect.js';
+import { skeleton } from '../../extension/core/confusables.js';
+import { diffAddress } from '../../extension/core/diff.js';
+
+// Список известных подделок здесь выключен: проверяем сами правила.
+const det = loadDetector({ withBlocklist: false });
+const fixture = (name) => readFileSync(join(ROOT, 'tests/fixtures', name), 'utf8');
+const lines = (name) =>
+  fixture(name).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+
+const fakes = JSON.parse(fixture('fakes.json'));
+let caught = 0;
+for (const [rule, groups] of Object.entries(fakes)) {
+  if (rule.startsWith('_')) continue;
+  for (const level of ['block', 'warn']) {
+    for (const host of groups[level] || []) {
+      test(`подделка [${rule}] ${host} -> ${level}`, () => {
+        const v = det.classify(host);
+        assert.equal(v.level, level, JSON.stringify(v));
+        assert.ok(v.brandId && v.official && v.main, 'должно быть понятно, чем сайт притворяется');
+        caught++;
+        // Тот же адрес в виде xn-- (так его отдаёт браузер) даёт тот же вердикт.
+        const ascii = domainToASCII(host);
+        if (ascii && ascii !== host) assert.equal(det.classify(ascii).level, level, ascii);
+      });
+    }
+  }
+}
+
+test('правило срабатывает то, которое ожидается', () => {
+  const reason = (h) => det.classify(h).reason;
+  assert.equal(reason('fragment.com.gift-claim.xyz'), 'embedded');
+  assert.equal(reason('disc0rd.com'), 'lookalike');
+  assert.equal(reason('telegrm.org'), 'typo');
+  assert.equal(reason('telegram-login.com'), 'combo');
+  assert.equal(reason('steamcommunity.xyz'), 'other-tld');
+  assert.equal(reason('steamcommunity.trade-offers.xyz'), 'subdomain');
+  assert.equal(det.classify('telegram-login.com').lure, 'login');
+  assert.equal(det.classify('fragment.com.gift-claim.xyz').domain, 'gift-claim.xyz');
+});
+
+test('настоящие сайты узнаются, в том числе поддомены', () => {
+  for (const brand of det.brands) {
+    for (const d of brand.domains) {
+      for (const host of [d, 'www.' + d, 'some.sub.' + d, d.toUpperCase(), d + '.']) {
+        const v = det.classify(host);
+        assert.equal(v.level, 'genuine', host);
+        assert.equal(v.brandId, brand.id);
+      }
+    }
+    // Служебные адреса тех же компаний: молчим, но и не пугаем.
+    for (const d of brand.related || []) assert.equal(det.classify('cdn.' + d).level, 'none', d);
+  }
+  assert.equal(det.classify('web.telegram.org').brandName, 'Telegram');
+  assert.equal(det.classify('store.steampowered.com').brandName, 'Steam');
+});
+
+test('честные сайты с похожими именами не получают никаких пометок', () => {
+  const hosts = lines('legit-lookalikes.txt');
+  assert.ok(hosts.length >= 100);
+  for (const host of hosts) {
+    for (const h of [host, 'www.' + host]) {
+      assert.equal(det.classify(h).level, 'none', h);
+    }
+  }
+});
+
+test('первые 10 000 сайтов Majestic Million: ни одной пометки', () => {
+  const full = loadDetector(); // здесь — вместе со списком известных подделок
+  const hosts = lines('majestic-top10k.txt');
+  assert.equal(hosts.length, 10000);
+  const flagged = hosts.filter((h) => ['warn', 'block'].includes(full.classify(h).level));
+  assert.deepEqual(flagged, []);
+});
+
+test('чужие поддомены с именем сайта сами по себе не подделка', () => {
+  for (const h of [
+    'telegram.example.com', 'discord.example.org', 'steam.example.net',
+    'fragment.example.io', 'telegram-channels.example.com', 'blog.discordbots.example',
+  ]) {
+    assert.equal(det.classify(h).level, 'none', h);
+  }
+});
+
+test('не адреса сайтов пропускаются', () => {
+  for (const h of ['', 'localhost', '127.0.0.1', '192.168.1.10', '[::1]', 'intranet', 'com', 'co.uk']) {
+    assert.equal(det.classify(h).level, 'none', h);
+  }
+});
+
+test('список известных подделок', () => {
+  const d = createDetector({
+    pslText: readData('public_suffix_list.dat'),
+    sites: JSON.parse(readData('sites.json')),
+    lures: JSON.parse(readData('lures.json')),
+    blocklistText: '# комментарий\nmy-telegram-chat.example\nplain-scam.example\nevil.example-host.net\n',
+  });
+  // Без списка этот адрес не тронули бы: рядом с именем постороннее слово.
+  assert.equal(det.classify('my-telegram-chat.example').level, 'none');
+  const v = d.classify('my-telegram-chat.example');
+  assert.equal(v.level, 'block');
+  assert.equal(v.reason, 'blocklist');
+  assert.equal(v.brandId, 'telegram');
+  assert.equal(d.classify('www.my-telegram-chat.example').level, 'block');
+  // В списке, но ни на что не похож: предупреждаем без названия сайта.
+  assert.equal(d.classify('plain-scam.example').brandId, null);
+  // Запись про конкретный поддомен не задевает соседей.
+  assert.equal(d.classify('evil.example-host.net').level, 'block');
+  assert.equal(d.classify('good.example-host.net').level, 'none');
+  // Настоящий сайт не закрыть, даже если он попал в чужой список по ошибке.
+  const d2 = createDetector({
+    pslText: readData('public_suffix_list.dat'),
+    sites: JSON.parse(readData('sites.json')),
+    lures: JSON.parse(readData('lures.json')),
+    blocklistText: 'telegram.org\nsteamdb.info\ndiscord.me\n',
+  });
+  assert.equal(d2.classify('telegram.org').level, 'genuine');
+  assert.equal(d2.classify('discord.me').level, 'none');
+});
+
+test('собранный список подделок: формат и отсутствие настоящих сайтов', () => {
+  const hosts = lines('../../extension/data/blocklist.txt');
+  assert.ok(hosts.length > 100);
+  for (const h of hosts) {
+    assert.match(h, /^[a-z0-9.-]+$/);
+    const v = det.classify(h);
+    assert.notEqual(v.level, 'genuine', h);
+    assert.ok(!v.related, h);
+  }
+});
+
+test('список сайтов оформлен правильно', () => {
+  const sites = JSON.parse(readData('sites.json'));
+  const seen = new Set();
+  for (const b of sites.brands) {
+    assert.match(b.id, /^[a-z0-9-]+$/);
+    assert.ok(b.name && b.domains.length > 0, b.id);
+    assert.ok(b.sources?.length > 0, `${b.id}: нужны источники`);
+    const main = new URL(b.main);
+    assert.equal(main.protocol, 'https:');
+    assert.equal(det.classify(main.hostname).brandId, b.id, `${b.id}: main должен вести на свой адрес`);
+    for (const d of [...b.domains, ...(b.related || [])]) {
+      assert.match(d, /^[a-z0-9.-]+$/, d);
+      assert.ok(!seen.has(d), `повтор: ${d}`);
+      seen.add(d);
+      assert.equal(det.psl && d.includes('.'), true);
+    }
+    for (const w of [...(b.names || []), ...(b.weak_names || []), ...(b.lures || [])]) {
+      assert.match(w, /^[a-z0-9]+$/, w);
+    }
+  }
+});
+
+test('расстояние между словами', () => {
+  assert.equal(editDistance('telegram', 'telegram', 2), 0);
+  assert.equal(editDistance('telegrm', 'telegram', 2), 1);
+  assert.equal(editDistance('telegarm', 'telegram', 2), 1); // перестановка — одна правка
+  assert.equal(editDistance('telegraph', 'telegram', 2), 2);
+  assert.equal(editDistance('stream', 'telegram', 2), 3); // «больше двух»
+});
+
+test('похожие знаки', () => {
+  assert.equal(skeleton('disc0rd'), skeleton('discord'));
+  assert.equal(skeleton('stearn'), skeleton('steam'));
+  assert.equal(skeleton('tеlеgrаm'), skeleton('telegram')); // русские е, а
+  assert.equal(skeleton('télégram'), skeleton('telegram'));
+  assert.notEqual(skeleton('telegraf'), skeleton('telegram'));
+});
+
+test('подсветка отличий', () => {
+  const marked = (fake, real) =>
+    diffAddress(fake, real).filter((p) => !p.same).map((p) => p.text);
+  assert.deepEqual(marked('telegram-login.com', 'telegram.org'), ['-login', 'c', 'm']);
+  assert.deepEqual(marked('fragment.com.gift-claim.xyz', 'fragment.com'), ['.gift-claim.xyz']);
+  assert.deepEqual(marked('disc0rd.com', 'discord.com'), ['0']);
+  assert.deepEqual(marked('telegram.org', 'telegram.org'), []);
+  assert.equal(diffAddress('stearncommunity.com', 'steamcommunity.com').map((p) => p.text).join(''), 'stearncommunity.com');
+});
+
+test.after(() => {
+  console.log(`подделок в наборе проверено: ${caught}`);
+});
