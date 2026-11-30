@@ -134,7 +134,6 @@ discord-bot.vercel.app
 telegram-bot.pages.dev
 python-telegram-bot.github.io
 discordpy.readthedocs.io
-discordapi.pages.dev
 pythonhub.com
 buttonkeeper.com
 steamcommunity-a.akamaihd.net

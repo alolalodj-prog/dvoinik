@@ -74,6 +74,24 @@ test('честные сайты с похожими именами не полу
   }
 });
 
+test('честные сайты: ноль пометок и у полного детектора, вместе со встроенными списками', () => {
+  // Правила без списков проверены выше. Здесь — то, что получает человек:
+  // правила, живой список и запас 2024 года вместе.
+  const full = loadDetector();
+  assert.ok(full.blocklistSize > 100 && full.archiveSize > 100);
+  const flagged = lines('legit-lookalikes.txt')
+    .flatMap((h) => [h, 'www.' + h])
+    .filter((h) => full.classify(h).level !== 'none');
+  assert.deepEqual(flagged, []);
+  // И ни один честный сайт (или его поддомен) не лежит во встроенных списках.
+  const honest = lines('legit-lookalikes.txt');
+  for (const file of ['blocklist.txt', 'archive-2024.txt']) {
+    const listed = lines('../../extension/data/' + file)
+      .filter((h) => honest.some((x) => h === x || h.endsWith('.' + x)));
+    assert.deepEqual(listed, [], file);
+  }
+});
+
 test('первые 10 000 сайтов Majestic Million: ни одной пометки', () => {
   const full = loadDetector(); // здесь — вместе со списком известных подделок
   const hosts = lines('majestic-top10k.txt');

@@ -13,8 +13,9 @@
 //
 // Из сотен тысяч адресов берём только те, в которых есть имя защищаемого
 // сайта. Адреса, которые правила и так считают подделкой, в списки не идут.
-// Адреса из списка популярных сайтов выбрасываем — так ошибка в чужом
-// списке не закроет честный сайт.
+// Выбрасываем всё, что есть в списке популярных сайтов, в списке честных
+// сайтов (tests/fixtures/legit-lookalikes.txt) и в not_fake, — так ошибка в
+// чужом списке не закроет честный сайт.
 //
 // Сами сайты из списков скрипт не открывает: скачиваются только файлы списков.
 //
@@ -25,6 +26,7 @@
 //   --from имя=файл     взять источник из файла на диске, а не из сети
 //   --popular файл      список популярных сайтов: CSV Majestic или по имени в строке
 //                       (по умолчанию tests/fixtures/majestic-top10k.txt)
+//   --show-dropped      напечатать, какие адреса выброшены как честные и популярные
 //   --known файл        проверенные исключения: подделки, которые сами попали
 //                       в список популярных (их не выбрасываем)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -122,6 +124,10 @@ const known = opt('--known') ? readHosts(opt('--known'), false) : new Set();
 
 const det = loadDetector({ withBlocklist: false });
 
+// Честные сайты с похожими именами: ни сами они, ни их поддомены в списки не идут.
+const honest = [...readHosts(join(ROOT, 'tests', 'fixtures', 'legit-lookalikes.txt'), false)];
+const isHonest = (host) => honest.some((h) => host === h || host.endsWith('.' + h));
+
 function isPopular(host) {
   if (known.has(host)) return false;
   if (popular.has(host)) return true;
@@ -167,12 +173,13 @@ const TITLES = {
   ],
 };
 
-const taken = new Set(); // что уже попало в файл другого вида
+const taken = new Set(); // что уже попало в живой список: в другие файлы не повторяем
 let anyFailed = false;
 for (const group of ['live', 'gpl', 'archive']) {
   if (!groups[group]) continue;
   const sources = SOURCES.filter((s) => s.group === group);
   const keep = new Set();
+  const dropped = { honest: [], popular: [] };
   let got = 0;
   for (const source of sources) {
     let text;
@@ -198,7 +205,8 @@ for (const group of ['live', 'gpl', 'archive']) {
       if (det.isProtected(host)) continue; // настоящий сайт или not_fake
       if (det.classify(host).level === 'block') continue; // правила ловят и так
       if (taken.has(host) || keep.has(host)) continue;
-      if (isPopular(host)) continue;
+      if (isHonest(host)) { dropped.honest.push(host); continue; }
+      if (isPopular(host)) { dropped.popular.push(host); continue; }
       keep.add(host);
       added++;
     }
@@ -210,7 +218,9 @@ for (const group of ['live', 'gpl', 'archive']) {
     continue;
   }
   const hosts = [...keep].sort();
-  for (const h of hosts) taken.add(h);
+  // Запас и файл под GPL друг от друга не зависят: один встроен и не
+  // меняется, другой пересобирается каждый день.
+  if (group === 'live') for (const h of hosts) taken.add(h);
   const header = [
     ...TITLES[group],
     '# Источники и лицензии (подробности — THIRD-PARTY.md):',
@@ -225,5 +235,10 @@ for (const group of ['live', 'gpl', 'archive']) {
   }
   writeFileSync(groups[group], body);
   console.log(`[${group}] записано: ${hosts.length} -> ${groups[group]}`);
+  console.log(`[${group}] выброшено: честных ${new Set(dropped.honest).size}, популярных ${new Set(dropped.popular).size}`);
+  if (args.includes('--show-dropped')) {
+    console.log(`[${group}] честные: ${[...new Set(dropped.honest)].join(' ')}`);
+    console.log(`[${group}] популярные: ${[...new Set(dropped.popular)].join(' ')}`);
+  }
 }
 if (anyFailed) process.exit(1);

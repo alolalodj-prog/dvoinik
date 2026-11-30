@@ -42,11 +42,17 @@ try {
   fail(`не проходит проверку расширения: ${err.code || err.message}`);
 }
 
-// С этим списком ни один из первых 10 000 популярных сайтов не должен получить пометку.
-const full = loadDetector({ withBlocklist: false, extraBlocklist: hosts });
-const top = readFileSync(join(ROOT, 'tests', 'fixtures', 'majestic-top10k.txt'), 'utf8')
+// С этим списком ни один из первых 10 000 популярных сайтов и ни один сайт
+// из списка честных не должен получить пометку. Проверяем полным детектором:
+// правила, встроенные списки и проверяемый файл вместе.
+const full = loadDetector({ withBlocklist: true, extraBlocklist: hosts });
+const fixture = (name) => readFileSync(join(ROOT, 'tests', 'fixtures', name), 'utf8')
   .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const flagged = top.filter((h) => ['warn', 'block'].includes(full.classify(h).level));
-if (flagged.length > 0) fail(`популярные сайты получили пометку: ${flagged.slice(0, 5).join(', ')}`);
+for (const [name, what] of [['majestic-top10k.txt', 'популярные сайты'], ['legit-lookalikes.txt', 'честные сайты']]) {
+  const flagged = fixture(name)
+    .flatMap((h) => [h, 'www.' + h])
+    .filter((h) => ['warn', 'block'].includes(full.classify(h).level));
+  if (flagged.length > 0) fail(`${what} получили пометку: ${flagged.slice(0, 5).join(', ')}`);
+}
 
 console.log(`${file}: записей ${hosts.length}` + (previousCount ? `, было ${previousCount}` : ', прошлой версии нет'));

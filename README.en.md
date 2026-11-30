@@ -56,6 +56,8 @@ It protects from sites whose **address** imitates a known one:
 - **Catch every new trick.** An address that does not contain a protected name (say, `secure-messenger-auth.com`) is an ordinary site to Dvoinik. It will also let through `name-randomword.com` unless that address is already on the known-scam list, because honest sites are named that way too.
 - **Look at page content.** If a page on an unrelated address looks like a Telegram login form, Dvoinik will not notice.
 - **Protect from scams inside real sites**: a scam channel on `t.me`, a bot, a message from “support”. The green icon only means the address is real.
+- **The main live list has stalled.** Phishing.Database, the source of most entries in the live list, has not been updated since 2 October 2026. We keep it “red”: two months of silence is not two years, and its entries were verified as active. But no new fakes arrive from it until it resumes.
+- **Phishing pages on big hosting platforms are not listed.** The build drops an address when its main site is in the top million (`something.weebly.com`, `something.zendesk.com`): safer for honest sites, but a few dozen known fakes are lost.
 - **Keep up with the newest fakes.** Fakes live for hours or days, while the lists are refreshed every six hours and the best of them (ScamSniffer) is published with a seven-day delay. No good live open list of Telegram fakes exists today — the rules do most of the work.
 - In the first fraction of a second a fake page may start loading before the warning replaces it.
 
