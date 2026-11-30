@@ -9,7 +9,7 @@ to be Telegram, Fragment, Steam or Discord in order to steal an account — Dvoi
 Everything is computed inside the browser. The extension looks at the address only,
 does not read pages and sends nothing anywhere.
 
-![Warning page](design/warning-a-en-combo.png)
+![Warning page](design/warning-en.png)
 
 ## What it does
 
@@ -17,15 +17,24 @@ does not read pages and sends nothing anywhere.
 |---|---|
 | Real, on the list | The icon turns green: “This is the real Telegram site”. |
 | Fake | A warning replaces the page: what the site pretends to be, its address with the differences highlighted, the real address. Buttons: “Close tab”, “Open the real site” and a low-key “Stay anyway”. |
-| Doubtful | The page opens. A yellow mark on the icon, an explanation in the popup. |
+| Doubtful | A calm question, once per site: “Looks like Discord, but the address differs”, both addresses and two equal buttons — “Open the real Discord” and “Continue to this site”. |
 | Anything else | Nothing. |
 
-You can mark any site as trusted, and Dvoinik will leave it alone. The trusted list
-is kept in your browser only.
+![Question about a doubtful site](design/question-en.png)
+
+After “Continue” Dvoinik no longer asks about that site. The site appears among
+trusted sites in the settings, where you can remove it. The list is kept in your
+browser only. Questions can be turned off in the settings; a yellow mark on the
+icon remains.
+
+Turning off the **red** warning for good takes two steps: first “Stay anyway”,
+then a low-key link in the extension popup and a confirmation that shows both
+addresses again. It is deliberately not a single button: otherwise a scammer
+would only need to write “click the icon and choose ‘I trust this site’”.
 
 ## What is protected
 
-Telegram, Fragment, TON, Walt (the wallet in Telegram), Keeper (formerly Tonkeeper),
+Telegram, Fragment, TON, Walt (formerly Wallet in Telegram), Keeper (formerly Tonkeeper),
 My Wallet (formerly MyTonWallet), Gram Wallet, Tonhub, Steam, Discord.
 
 The real addresses are in [`extension/data/sites.json`](extension/data/sites.json).
@@ -64,7 +73,7 @@ From source, in Chrome, Yandex Browser, Edge, Brave:
 There is no build step: the `extension` folder is the extension.
 
 A risk-free check: type `http://telegram-login.example/` into the address bar and
-the warning appears; `http://discord.example/` gives the yellow mark on the icon.
+the warning appears; `http://discord.example/` gives the question.
 The `.example` zone is reserved, no such sites exist.
 
 Firefox: `about:debugging` → “This Firefox” → “Load Temporary Add-on” →
@@ -78,7 +87,7 @@ Two permissions, and no access to site content at all.
 | Permission | In plain words |
 |---|---|
 | `webNavigation` | To learn the address of the page you are navigating to. Without it there is nothing to compare. The browser describes this at install time as “Read your browsing history” — there is no narrower permission for seeing an address. Dvoinik neither reads nor stores history. |
-| `storage` | To keep, in your browser, the list of sites you marked as trusted yourself. |
+| `storage` | To keep, in your browser, the list of sites where you chose “Continue”, and the “do not ask” setting. |
 
 Not requested: page access (`host_permissions`, content scripts), tabs, cookies,
 downloads, network. The code contains no internet requests — a test enforces that.
@@ -87,7 +96,7 @@ downloads, network. The code contains no internet requests — a test enforces t
 
 - Addresses are sent nowhere: comparison happens inside the browser.
 - No analytics, no identifiers, no remote code.
-- Nothing about visited sites is saved. The only thing written to disk is the trusted list, and only when you press “I trust this site”. “Stay anyway” is remembered in memory until the browser closes.
+- Nothing about visited sites is saved. The only things written to disk are the trusted list — when you press “Continue to this site” or turn a warning off yourself — and the “do not ask” setting. “Stay anyway” is remembered in memory until the browser closes.
 - Lists are updated with the extension itself, so an update cannot reveal which sites you open.
 
 ## How the comparison works
@@ -100,16 +109,27 @@ downloads, network. The code contains no internet requests — a test enforces t
 | Rule | Example | Verdict |
 |---|---|---|
 | Real address inside someone else's | `fragment.com.gift.xyz`, `steamcommunity.com-profile.ru` | red |
-| Look-alike characters | `disc0rd.com`, `tеlegram.org` with a Cyrillic “е” | red |
+| Real address before an @ sign | `steamcommunity.com@something.ru` | red |
+| Look-alike characters | `disc0rd.com`, `tеlegram.org` with a Cyrillic “е”, `dіscord.com` with a Ukrainian “і” | red |
+| Name broken up with a hyphen | `steam-community.com`, `gram-wallet.io` | red |
 | Letters swapped or dropped, same zone | `telegrm.org`, `dicsord.com` | red |
-| One letter replaced or added | `telegrem.top` | yellow |
-| Name + a sign-in word | `telegram-login.com`, `steam-verify.net` | red |
-| Name + a gift or money word | `telegram-premium.shop` | yellow |
-| Same name, different zone | `discord.top` | yellow |
-| Protected name as a subdomain of another site | `telegram.example.com` | nothing |
-| Name + an unrelated word | `telegram-channels.com` | nothing |
+| One letter replaced or added | `telegrem.top` | question |
+| Name + a sign-in word or the site's own lure | `telegram-login.com`, `discord-hypesquad.com` | red |
+| Long name (steamcommunity, steampowered) + anything | `steamcommunity-ticket.cfd`, `store-steampowered.com` | red |
+| Name + a gift, group or download word | `telegram-premium.net`, `join-discord.com` | question |
+| The same on a cheap zone or free hosting | `telegram-premium.shop` | red |
+| Name + short junk after a hyphen | `telegram-e.pro`, `a-telegram.org` | question |
+| Name + an unknown word on a cheap zone or free hosting | `telegramzone.pages.dev` | question |
+| Same name, different zone | `discord.top` | question |
+| Long name as a subdomain of another site | `steamcommunity.something.com` | red |
+| Short name as a subdomain of another site | `telegram.example.com` | nothing |
+| Name + an unknown word on an ordinary zone | `telegram-channels.com` | nothing |
+| Name + a developer word | `telegram-bot.pages.dev`, `discordapi.com` | nothing |
 
-Red is reserved for matches that are almost certainly deliberate. Everything else is yellow or nothing.
+Red is reserved for matches that are almost certainly deliberate. Everything else is a question or nothing.
+
+Lure words live in [`extension/data/lures.json`](extension/data/lures.json), cheap zones and
+free hosting in [`extension/data/zones.json`](extension/data/zones.json).
 
 5. Separately, the address is looked up in an extract of the public [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) list.
 
@@ -120,8 +140,13 @@ The comparison code lives in [`extension/core/`](extension/core/) and does not d
 An extension that closes a normal site gets uninstalled. So the tests require:
 
 - the top 10,000 sites of the [Majestic Million](https://majestic.com/reports/majestic-million) — not a single mark;
-- 106 honest sites with similar names (steamdb.info, streamable.com, tgstat.ru, telegraph.co.uk, discords.com…) — not a single mark;
-- over the full Majestic Million: 0 red, 22 yellow.
+- 124 honest sites with similar names (steamdb.info, streamable.com, tgstat.ru, telegraph.co.uk, discords.com, steampoweredgiraffe.com, python-telegram-bot.org…) — not a single mark;
+- over the full Majestic Million: 0 red, 29 questions.
+
+All 29 addresses were looked up in public sources (the sites themselves were not
+opened): most are fake “Chinese Telegram” download pages and account shops, and
+nothing reliable is known about the rest. None turned out to be honest, so none
+is exempted.
 
 If Dvoinik flagged an honest site, that is a bug — [please report it](../../issues).
 
