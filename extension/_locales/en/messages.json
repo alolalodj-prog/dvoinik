@@ -132,7 +132,7 @@
     "message": "The real addresses. Anything that resembles them but is not on this list triggers a warning."
   },
   "optionsAbout": {
-    "message": "Version $1. Known fakes on the list: $2. The extension makes no network requests."
+    "message": "Version $1."
   },
   "warnLead": {
     "message": "The address looks right but belongs to someone else."
@@ -223,5 +223,32 @@
   },
   "optionsAskOffText": {
     "message": "Only a yellow mark on the extension icon will remain."
+  },
+  "optionsList": {
+    "message": "List of known fakes"
+  },
+  "optionsListStatus": {
+    "message": "List updated: $1, entries: $2."
+  },
+  "optionsAutoUpdate": {
+    "message": "Update the list of fakes"
+  },
+  "optionsAutoUpdateText": {
+    "message": "Every $1 h the extension downloads the same file for everyone: $2. Nothing about you or the sites you open is sent. When this is off, the extension makes no network requests at all."
+  },
+  "optionsAutoUpdateOff": {
+    "message": "Updating is not set up in this build. The extension makes no network requests at all; the list is updated together with it."
+  },
+  "optionsUpdateNow": {
+    "message": "Check now"
+  },
+  "updateErrNetwork": {
+    "message": "The last check failed: the file could not be downloaded. The previous list is in use."
+  },
+  "updateErrBad": {
+    "message": "The last check failed: the file does not look like a list. The previous list is in use."
+  },
+  "updateErrShrunk": {
+    "message": "The last check failed: the list became suspiciously short. The previous list is in use."
   }
 }

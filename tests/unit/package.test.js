@@ -9,15 +9,27 @@ const EXT = join(ROOT, 'extension');
 const read = (p) => readFileSync(join(EXT, p), 'utf8');
 const manifest = JSON.parse(read('manifest.json'));
 
-test('разрешений ровно два, доступа к содержимому страниц нет', () => {
+test('разрешений ровно три, доступа к содержимому страниц и к сайтам нет', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['webNavigation', 'storage']);
+  assert.deepEqual(manifest.permissions, ['webNavigation', 'storage', 'alarms']);
   for (const key of ['host_permissions', 'optional_permissions', 'optional_host_permissions',
     'content_scripts', 'web_accessible_resources', 'externally_connectable']) {
     assert.equal(manifest[key], undefined, key);
   }
   assert.match(manifest.content_security_policy.extension_pages, /default-src 'none'/);
-  assert.match(manifest.content_security_policy.extension_pages, /connect-src 'self'/);
+  assert.match(manifest.content_security_policy.extension_pages, /connect-src 'self' https:\/\/raw\.githubusercontent\.com$/);
+});
+
+test('обновление списка: адрес — одна константа, сейчас пустая; если заполнена — только разрешённый сервер', async () => {
+  const { BLOCKLIST_URL, UPDATE_EVERY_HOURS } = await import('../../extension/config.js');
+  assert.equal(typeof BLOCKLIST_URL, 'string');
+  assert.ok(UPDATE_EVERY_HOURS >= 1);
+  if (BLOCKLIST_URL !== '') {
+    const u = new URL(BLOCKLIST_URL);
+    assert.equal(u.protocol, 'https:');
+    assert.ok(manifest.content_security_policy.extension_pages.includes(' ' + u.origin), 'сервер должен быть разрешён в manifest.json');
+    assert.equal(u.search + u.hash + u.username, '', 'в адресе не должно быть ничего, что отличает одного человека от другого');
+  }
 });
 
 test('переводы: одинаковые ключи и подстановки в обоих языках', () => {
@@ -62,20 +74,30 @@ test('в оформлении нет запрещённого', () => {
   for (const [key, { message }] of Object.entries(ru)) assert.doesNotMatch(message, /[·→←➜»]\s*$|\p{Extended_Pictographic}/u, key);
 });
 
-test('в коде расширения нет обращений в сеть и выполнения чужого кода', () => {
+test('в коде расширения ровно одно обращение в сеть — за списком подделок, и нет выполнения чужого кода', () => {
   const sources = [
     ...readdirSync(EXT).filter((f) => f.endsWith('.js')),
     ...readdirSync(join(EXT, 'core')).map((f) => 'core/' + f),
   ];
+  const network = [];
   for (const f of sources) {
     const text = read(f);
     assert.doesNotMatch(text, /https?:\/\/(?!publicsuffix\.org|mozilla\.org|\$\{)/, `${f}: адрес в коде`);
-    assert.doesNotMatch(text, /\beval\(|new Function\(|XMLHttpRequest|WebSocket|sendBeacon|importScripts/, f);
-    // Единственный fetch — чтение собственных файлов расширения.
-    for (const m of text.matchAll(/fetch\(([^)]*)\)/g)) {
-      assert.match(m[1], /^api\.runtime\.getURL\(/, `${f}: ${m[0]}`);
+    assert.doesNotMatch(text, /\beval\(|new Function\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|\bimport\(/, f);
+    for (const m of text.matchAll(/fetch\(([^,)]*)/g)) {
+      // Чтение собственных файлов расширения — не сеть.
+      if (/^api\.runtime\.getURL\(/.test(m[1])) continue;
+      network.push(`${f}: fetch(${m[1]})`);
     }
   }
+  // Единственный запрос наружу: один и тот же для всех адрес из config.js.
+  assert.deepEqual(network, ['updater.js: fetch(BLOCKLIST_URL)']);
+  const updater = read('updater.js');
+  assert.match(updater, /credentials: 'omit'/);
+  assert.match(updater, /redirect: 'error'/);
+  assert.match(updater, /referrerPolicy: 'no-referrer'/);
+  // Скачанное нигде не превращается в код или разметку.
+  for (const f of sources) assert.doesNotMatch(read(f), /innerHTML|outerHTML|insertAdjacentHTML|document\.write|setTimeout\(\s*['"`]/, f);
   for (const f of readdirSync(EXT).filter((x) => x.endsWith('.html'))) {
     assert.doesNotMatch(read(f), /(src|href)="(https?:)?\/\//, `${f}: внешний ресурс`);
     assert.doesNotMatch(read(f), /<script(?![^>]*src=)/, `${f}: встроенный скрипт`);

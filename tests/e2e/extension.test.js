@@ -356,3 +356,17 @@ test('расширение само никуда не обращается', asy
   assert.deepEqual(foreign, []);
   assert.ok(requests.length > 20);
 });
+
+test('обновление списка в этой сборке выключено: адрес пустой, будильника нет', async () => {
+  const options = await b.context.newPage();
+  await options.goto(b.ext('options.html'));
+  await options.waitForSelector('#list-status[data-count]');
+  assert.equal(await options.locator('#auto-update').isDisabled(), true);
+  assert.equal(await options.locator('#auto-update').isChecked(), false);
+  assert.match(await options.locator('#auto-update-hint').textContent(), /не выходит в сеть совсем/);
+  assert.equal(await options.locator('#update-now').isVisible(), false);
+  assert.match(await options.locator('#list-status').textContent(), /^Список обновлён: .*20\d\d.*, записей: \d+\.$/);
+  assert.deepEqual(await options.evaluate(() => chrome.runtime.sendMessage('update-now')), { ok: false, error: 'off' });
+  assert.deepEqual(await b.worker.evaluate(() => chrome.alarms.getAll()), []);
+  await options.close();
+});

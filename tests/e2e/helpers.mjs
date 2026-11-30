@@ -13,10 +13,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const EXTENSION = join(ROOT, 'extension');
+export const EXTENSION = join(ROOT, 'extension');
 const TEST_BROWSER_ID = 'com.google.chrome.for.testing';
 
-export async function startBrowser({ lang = 'ru', colorScheme = 'light' } = {}) {
+export async function startBrowser({ lang = 'ru', colorScheme = 'light', extensionDir = EXTENSION } = {}) {
   const server = createServer((req, res) => {
     // /go?to=адрес — перенаправление, чтобы проверить подделку после редиректа.
     const url = new URL(req.url, 'http://x');
@@ -59,8 +59,8 @@ export async function startBrowser({ lang = 'ru', colorScheme = 'light' } = {}) 
     colorScheme,
     viewport: { width: 1280, height: 800 },
     args: [
-      `--disable-extensions-except=${EXTENSION}`,
-      `--load-extension=${EXTENSION}`,
+      `--disable-extensions-except=${extensionDir}`,
+      `--load-extension=${extensionDir}`,
       '--host-resolver-rules=MAP * 127.0.0.1',
       `--lang=${lang}`,
     ],

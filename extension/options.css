@@ -38,6 +38,9 @@ button {
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .check input { margin: 5px 0 0; width: 16px; height: 16px; flex: none; }
 .check .hint { display: block; color: var(--muted); font-size: 14px; }
+.row { display: flex; gap: 12px; align-items: center; margin: 14px 0 0; }
+.row .muted { margin: 0; }
+input:disabled + span { color: var(--muted); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); }
 th { width: 30%; font-weight: 600; }

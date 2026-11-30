@@ -1,0 +1,217 @@
+// Обновление списка подделок — в настоящем Chromium, на локальном сервере.
+//
+// В репозитории адрес списка пустой (обновление выключено). Для теста
+// делается временная копия расширения, в которой адрес указывает на
+// 127.0.0.1. Наружу не уходит ни один запрос.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startBrowser, waitForWarning, eventually, EXTENSION } from './helpers.mjs';
+
+const many = (n, tag = '') => Array.from({ length: n }, (_, i) => `my-telegram-chat${tag}-${i}.example`);
+const GOOD = ['# Список для теста', ...many(700), 'telegram.org', 'steampay.com', 'plain-blog.example'].join('\n') + '\n';
+
+let b;
+let server;
+let copy;
+let mode = 'good';
+const seen = []; // запросы за списком: что именно расширение отправило
+
+const RESPONSES = {
+  good: (res) => res.end(GOOD),
+  garbage: (res) => res.end(many(700).join('\n') + '\n<script>alert(1)</script>\n'),
+  huge: (res) => res.end('a-telegram-x.example\n'.repeat(150000)), // около 3 МБ
+  empty: (res) => res.end(''),
+  shrunk: (res) => res.end(many(50).join('\n')),
+  redirect: (res) => {
+    res.writeHead(302, { location: '/elsewhere.txt', 'access-control-allow-origin': '*' });
+    res.end();
+  },
+  error: (res) => {
+    res.writeHead(500, { 'content-type': 'text/html', 'access-control-allow-origin': '*' });
+    res.end('<html><body>Internal Server Error</body></html>');
+  },
+  html: (res) => {
+    res.writeHead(200, { 'content-type': 'text/html', 'access-control-allow-origin': '*' });
+    res.end(GOOD);
+  },
+};
+
+before(async () => {
+  server = createServer((req, res) => {
+    seen.push({ url: req.url, headers: req.headers });
+    if (req.url === '/elsewhere.txt') {
+      res.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' });
+      res.end(GOOD);
+      return;
+    }
+    if (!['redirect', 'error', 'html'].includes(mode)) {
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' });
+    }
+    RESPONSES[mode](res);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  copy = mkdtempSync(join(tmpdir(), 'dvoinik-update-'));
+  cpSync(EXTENSION, copy, { recursive: true });
+  const config = readFileSync(join(copy, 'config.js'), 'utf8')
+    .replace("BLOCKLIST_URL = ''", `BLOCKLIST_URL = '${origin}/list.txt'`);
+  assert.ok(config.includes(origin));
+  writeFileSync(join(copy, 'config.js'), config);
+  const manifest = JSON.parse(readFileSync(join(copy, 'manifest.json'), 'utf8'));
+  manifest.content_security_policy.extension_pages += ' ' + origin;
+  writeFileSync(join(copy, 'manifest.json'), JSON.stringify(manifest));
+
+  b = await startBrowser({ lang: 'ru', extensionDir: copy });
+});
+after(async () => {
+  await b?.close();
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(copy, { recursive: true, force: true });
+});
+
+const stored = () => b.worker.evaluate(() => chrome.storage.local.get(null));
+
+async function openOptions() {
+  const page = await b.context.newPage();
+  await page.goto(b.ext('options.html'));
+  await page.waitForSelector('html[data-ready="1"]');
+  await page.waitForSelector('#list-status[data-count]');
+  return page;
+}
+
+async function checkNow(page, as) {
+  mode = as;
+  await page.evaluate(() => delete document.documentElement.dataset.updated);
+  await page.locator('#update-now').click();
+  await page.waitForSelector('html[data-updated="1"]');
+  return {
+    error: await page.locator('#update-result').getAttribute('data-error'),
+    count: Number(await page.locator('#list-status').getAttribute('data-count')),
+  };
+}
+
+async function isBlocked(host) {
+  const page = await b.context.newPage();
+  await page.goto(b.site(host)).catch(() => {});
+  await new Promise((r) => setTimeout(r, 500));
+  const blocked = page.url().includes('/warning.html');
+  await page.close();
+  return blocked;
+}
+
+test('обновление включено: расписание заведено, до первой проверки работает встроенный список', async () => {
+  const alarm = await eventually(async () => {
+    const a = await b.worker.evaluate(() => chrome.alarms.get('list-update'));
+    assert.ok(a, 'будильник заведён');
+    return a;
+  });
+  assert.equal(alarm.periodInMinutes, 360);
+  assert.equal(await isBlocked('my-telegram-chat-7.example'), false);
+  assert.deepEqual(seen, [], 'сразу после установки расширение никуда не обращается');
+});
+
+test('плохие ответы отвергаются, расширение остаётся на прежнем списке', async () => {
+  const page = await openOptions();
+  const bundled = Number(await page.locator('#list-status').getAttribute('data-count'));
+  assert.ok(bundled > 100);
+  for (const [as, error] of [
+    ['garbage', 'bad-line'],
+    ['huge', 'too-big'],
+    ['empty', 'empty'],
+    ['shrunk', 'shrunk'],
+    ['error', 'http'],
+    ['html', 'not-text'],
+    ['redirect', 'network'],
+  ]) {
+    const r = await checkNow(page, as);
+    assert.equal(r.error, error, as);
+    assert.equal(r.count, bundled, as);
+    assert.equal((await stored()).remoteList, undefined, as);
+    assert.match(await page.locator('#update-result').textContent(), /Работает прежний список/);
+  }
+  // За переадресацией расширение не пошло.
+  assert.ok(!seen.some((r) => r.url === '/elsewhere.txt'));
+  assert.equal(await isBlocked('my-telegram-chat-7.example'), false);
+  await page.close();
+});
+
+test('хороший список принимается: новые подделки останавливаются, честные сайты — нет', async () => {
+  const page = await openOptions();
+  const before = Number(await page.locator('#list-status').getAttribute('data-count'));
+  const r = await checkNow(page, 'good');
+  assert.equal(r.error, '');
+  assert.equal(r.count, before + 700);
+  assert.match(await page.locator('#list-status').textContent(), /^Список обновлён: .*20\d\d.*, записей: \d+\.$/);
+
+  const { remoteList } = await stored();
+  assert.equal(remoteList.hosts.length, 700);
+  // Настоящий сайт, сайт из not_fake и посторонний адрес в работу не взяты.
+  for (const h of ['telegram.org', 'steampay.com', 'plain-blog.example']) assert.ok(!remoteList.hosts.includes(h), h);
+
+  const fake = await b.context.newPage();
+  await fake.goto(b.site('my-telegram-chat-7.example')).catch(() => {});
+  await waitForWarning(fake);
+  assert.match(await fake.locator('#reason').textContent(), /в открытом списке/);
+  await fake.close();
+  assert.equal(await isBlocked('plain-blog.example'), false);
+  const real = await b.context.newPage();
+  await real.goto(b.secureSite('telegram.org'));
+  assert.equal(new URL(real.url()).hostname, 'telegram.org');
+  await real.close();
+
+  // После хорошего списка плохой его не затирает.
+  const again = await checkNow(page, 'shrunk');
+  assert.equal(again.error, 'shrunk');
+  assert.equal(again.count, before + 700);
+  assert.equal((await stored()).remoteList.hosts.length, 700);
+  await page.close();
+});
+
+test('доверенный сайт списком закрыть нельзя', async () => {
+  await b.worker.evaluate(() => chrome.storage.local.set({ trusted: ['my-telegram-chat-9.example'] }));
+  assert.equal(await isBlocked('my-telegram-chat-9.example'), false);
+  assert.equal(await isBlocked('my-telegram-chat-10.example'), true);
+  await b.worker.evaluate(() => chrome.storage.local.remove('trusted'));
+});
+
+test('запрос за списком ничего не говорит о человеке', () => {
+  assert.ok(seen.length >= 8);
+  for (const r of seen) {
+    assert.equal(r.url, '/list.txt', 'адрес один и тот же, без параметров');
+    assert.equal(r.headers.cookie, undefined);
+    assert.equal(r.headers.referer, undefined);
+    assert.equal(r.headers.authorization, undefined);
+    for (const [name, value] of Object.entries(r.headers)) {
+      assert.doesNotMatch(String(value), /telegram-chat|plain-blog|\.example/, `${name}: в запросе нет адресов открытых сайтов`);
+    }
+  }
+});
+
+test('выключатель: с выключенным обновлением расширение в сеть не выходит совсем', async () => {
+  const page = await openOptions();
+  assert.equal(await page.locator('#auto-update').isChecked(), true);
+  assert.match(await page.locator('#auto-update-hint').textContent(), /один и тот же для всех файл: http:\/\/127\.0\.0\.1:\d+\/list\.txt/);
+  await page.locator('#auto-update').uncheck();
+  await eventually(async () => assert.equal((await stored()).autoUpdate, false));
+  await eventually(async () => {
+    assert.equal(await b.worker.evaluate(() => chrome.alarms.get('list-update')), undefined);
+  });
+  assert.equal(await page.locator('#update-now').isVisible(), false);
+
+  const count = seen.length;
+  const answer = await page.evaluate(() => chrome.runtime.sendMessage('update-now'));
+  assert.deepEqual(answer, { ok: false, error: 'off' });
+  await b.worker.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+  assert.equal(seen.length, count, 'запросов не было');
+
+  await page.locator('#auto-update').check();
+  await eventually(async () => {
+    assert.ok(await b.worker.evaluate(() => chrome.alarms.get('list-update')));
+  });
+  await page.close();
+});

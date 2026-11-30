@@ -17,12 +17,15 @@ export function getDetector() {
       read('zones.json'),
       read('blocklist.txt'),
     ]);
+    // Скачанное обновление списка, если оно есть (см. updater.js).
+    const { remoteList } = await api.storage.local.get('remoteList');
     return createDetector({
       pslText,
       sites: JSON.parse(sites),
       lures: JSON.parse(lures),
       zones: JSON.parse(zones),
       blocklistText,
+      extraBlocklist: remoteList?.hosts || [],
     });
   })();
   // Если чтение не удалось, в следующий раз пробуем заново, а не храним ошибку.
@@ -31,6 +34,11 @@ export function getDetector() {
   });
   return detectorPromise;
 }
+
+// Список обновился — в следующий раз детектор соберётся заново.
+api.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.remoteList) detectorPromise = undefined;
+});
 
 // Доверенные сайты: хранятся только в этом браузере, никуда не уходят.
 export async function getTrusted() {

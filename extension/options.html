@@ -32,6 +32,22 @@
     </section>
 
     <section>
+      <h2 data-i18n="optionsList"></h2>
+      <p class="muted" id="list-status"></p>
+      <label class="check">
+        <input type="checkbox" id="auto-update">
+        <span>
+          <span data-i18n="optionsAutoUpdate"></span>
+          <span class="hint" id="auto-update-hint"></span>
+        </span>
+      </label>
+      <p class="row" id="update-row" hidden>
+        <button type="button" id="update-now" data-i18n="optionsUpdateNow"></button>
+        <span class="muted" id="update-result"></span>
+      </p>
+    </section>
+
+    <section>
       <h2 data-i18n="optionsProtected"></h2>
       <p class="muted" data-i18n="optionsProtectedText"></p>
       <table id="brands"></table>

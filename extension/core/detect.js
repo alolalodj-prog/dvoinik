@@ -56,7 +56,7 @@ function isIpOrLocal(host) {
   return false;
 }
 
-export function createDetector({ pslText, sites, lures, zones = {}, blocklistText = '' }) {
+export function createDetector({ pslText, sites, lures, zones = {}, blocklistText = '', extraBlocklist = [] }) {
   const psl = parsePsl(pslText);
 
   const official = new Map(); // домен -> { brand, role }
@@ -123,10 +123,16 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
   const cheapZones = new Set(zones.cheap_zones || []);
 
   const blocklist = new Set();
+  let blocklistDate = null; // строка «# Обновлено: 2026-11-30» в начале файла
   for (const line of blocklistText.split('\n')) {
     const h = line.trim();
+    const dated = /^# Обновлено: (\d{4}-\d{2}-\d{2})/.exec(h);
+    if (dated) blocklistDate = dated[1];
     if (h && !h.startsWith('#')) blocklist.add(h);
   }
+  const bundledSize = blocklist.size;
+  // Скачанное обновление списка: только добавляет адреса к встроенным.
+  for (const h of extraBlocklist) blocklist.add(h);
 
   function findOfficial(asciiHost) {
     const labels = asciiHost.split('.');
@@ -135,6 +141,17 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
       if (hit) return { ...hit, domain: labels.slice(i).join('.') };
     }
     return null;
+  }
+
+  /** Настоящий сайт, служебный адрес или сайт из not_fake: списком не закрыть. */
+  function isProtected(rawHost) {
+    const host = String(rawHost || '').toLowerCase().replace(/\.$/, '');
+    if (findOfficial(host)) return true;
+    const parts = splitDomain(psl, host);
+    if (!parts) return true; // не имя сайта — в списке ему делать нечего
+    const labels = host.split('.');
+    const domain = labels.slice(labels.length - parts.domain.split('.').length).join('.');
+    return notFake.has(domain) || notFake.has(host);
   }
 
   function officialDomainFor(name) {
@@ -731,5 +748,11 @@ export function createDetector({ pslText, sites, lures, zones = {}, blocklistTex
     });
   }
 
-  return { classify, classifyUrl, looseBrand, psl, brands: sites.brands, blocklistSize: blocklist.size };
+  return {
+    classify, classifyUrl, looseBrand, isProtected, psl,
+    brands: sites.brands,
+    blocklistSize: blocklist.size,
+    bundledSize,
+    blocklistDate,
+  };
 }

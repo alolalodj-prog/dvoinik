@@ -1,7 +1,9 @@
 // Фоновый скрипт. Видит только адрес вкладки (не содержимое страницы),
 // сравнивает его со списком и либо молчит, либо меняет значок, либо
-// открывает предупреждение или вопрос. В сеть не ходит.
+// открывает предупреждение или вопрос. В сеть выходит только за обновлением
+// списка подделок — и только если оно настроено и не выключено (updater.js).
 import { api, evaluate, t } from './runtime.js';
+import { updateNow, updatesEnabled, UPDATE_PERIOD_MS } from './updater.js';
 
 const WARNING_PAGE = api.runtime.getURL('warning.html');
 const QUESTION_PAGE = api.runtime.getURL('question.html');
@@ -75,4 +77,38 @@ api.tabs.onUpdated.addListener(async (tabId, change) => {
   } catch {
     // Нет такой вкладки или кадра.
   }
+});
+
+// --- Обновление списка подделок по расписанию.
+// С пустым адресом в config.js или выключенной настройкой будильника нет
+// вообще, и расширение в сеть не выходит.
+const ALARM = 'list-update';
+
+async function schedule() {
+  if (!(await updatesEnabled())) {
+    await api.alarms.clear(ALARM);
+    return;
+  }
+  const { updateStatus } = await api.storage.local.get('updateStatus');
+  const last = updateStatus?.checkedAt || 0;
+  const wait = Math.max(60 * 1000, last + UPDATE_PERIOD_MS - Date.now());
+  await api.alarms.create(ALARM, {
+    delayInMinutes: wait / 60000,
+    periodInMinutes: UPDATE_PERIOD_MS / 60000,
+  });
+}
+
+api.runtime.onInstalled.addListener(schedule);
+api.runtime.onStartup.addListener(schedule);
+api.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM) updateNow();
+});
+api.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.autoUpdate) schedule();
+});
+// Кнопка «Проверить сейчас» в настройках.
+api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message !== 'update-now' || sender.id !== api.runtime.id) return undefined;
+  updateNow().then(sendResponse);
+  return true;
 });

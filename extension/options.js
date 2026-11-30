@@ -3,6 +3,8 @@
 import {
   api, getDetector, getTrusted, removeTrusted, getAskDoubtful, setAskDoubtful, t, localizePage,
 } from './runtime.js';
+import { BLOCKLIST_URL, UPDATE_EVERY_HOURS } from './config.js';
+import { getAutoUpdate, setAutoUpdate } from './updater.js';
 
 localizePage();
 document.title = t('optionsTitle');
@@ -42,11 +44,56 @@ async function renderBrands() {
       return tr;
     }),
   );
-  $('about').textContent = t('optionsAbout', [
-    api.runtime.getManifest().version,
-    String(detector.blocklistSize),
-  ]);
+  $('about').textContent = t('optionsAbout', [api.runtime.getManifest().version]);
 }
+
+const ERRORS = {
+  network: 'updateErrNetwork',
+  http: 'updateErrNetwork',
+  'not-text': 'updateErrBad',
+  'bad-line': 'updateErrBad',
+  'too-big': 'updateErrBad',
+  'too-many': 'updateErrBad',
+  empty: 'updateErrBad',
+  'nothing-relevant': 'updateErrBad',
+  shrunk: 'updateErrShrunk',
+};
+
+// Список подделок: когда обновлён, сколько записей, выключатель обновления.
+async function renderList() {
+  const detector = await getDetector();
+  const { remoteList, updateStatus } = await api.storage.local.get(['remoteList', 'updateStatus']);
+  const when = remoteList
+    ? new Date(remoteList.updatedAt).toLocaleString(api.i18n.getUILanguage(), { dateStyle: 'long', timeStyle: 'short' })
+    : new Date(detector.blocklistDate + 'T00:00:00').toLocaleDateString(api.i18n.getUILanguage(), { dateStyle: 'long' });
+  $('list-status').textContent = t('optionsListStatus', [when, String(detector.blocklistSize)]);
+  $('list-status').dataset.count = String(detector.blocklistSize);
+
+  const configured = BLOCKLIST_URL !== '';
+  const on = configured && (await getAutoUpdate());
+  $('auto-update').disabled = !configured;
+  $('auto-update').checked = on;
+  $('auto-update-hint').textContent = configured
+    ? t('optionsAutoUpdateText', [String(UPDATE_EVERY_HOURS), BLOCKLIST_URL])
+    : t('optionsAutoUpdateOff');
+  $('update-row').hidden = !on;
+  const failed = on && updateStatus && !updateStatus.ok;
+  $('update-result').textContent = failed ? t(ERRORS[updateStatus.error] || 'updateErrBad') : '';
+  $('update-result').dataset.error = failed ? updateStatus.error : '';
+}
+
+$('auto-update').addEventListener('change', async () => {
+  await setAutoUpdate($('auto-update').checked);
+  renderList();
+});
+$('update-now').addEventListener('click', async () => {
+  $('update-now').disabled = true;
+  delete document.documentElement.dataset.updated;
+  await api.runtime.sendMessage('update-now');
+  $('update-now').disabled = false;
+  await renderList();
+  document.documentElement.dataset.updated = '1';
+});
 
 async function renderAsk() {
   const box = $('ask-off');
@@ -61,4 +108,5 @@ if (theme) document.documentElement.dataset.theme = theme;
 
 renderTrusted();
 renderBrands();
+renderList();
 renderAsk();
