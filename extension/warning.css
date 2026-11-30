@@ -1,4 +1,4 @@
-/* Вариант A — «Строгий лист»: светлая страница, красная полоса сверху. */
+/* Страница предупреждения (красная полоса) и страница-вопрос (body.calm, без красного). */
 :root {
   --bg: #ffffff;
   --text: #141414;
@@ -8,6 +8,8 @@
   --danger: #b3261e;
   --on-danger: #ffffff;
   --panel: #f5f5f3;
+  --mark: #ffd84d;
+  --on-mark: #141414;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -19,6 +21,8 @@
     --danger: #e0574d;
     --on-danger: #161616;
     --panel: #212121;
+    --mark: #e6b93c;
+    --on-mark: #161616;
   }
 }
 :root[data-theme="dark"] {
@@ -30,6 +34,8 @@
   --danger: #e0574d;
   --on-danger: #161616;
   --panel: #212121;
+  --mark: #e6b93c;
+  --on-mark: #161616;
 }
 
 * { box-sizing: border-box; }
@@ -50,17 +56,14 @@ main {
 .eyebrow {
   margin: 0 0 14px;
   color: var(--danger);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 h1 {
   margin: 0 0 14px;
   font-size: 40px;
   line-height: 1.12;
   font-weight: 700;
-  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 .lead { margin: 0 0 32px; font-size: 19px; max-width: 34em; }
@@ -112,8 +115,16 @@ button:focus-visible { outline: 3px solid var(--danger); outline-offset: 3px; }
 }
 [hidden] { display: none !important; }
 
+/* Страница-вопрос: тот же лист, но спокойный. Красного нет нигде. */
+body.calm { border-top-color: var(--soft-line); }
+body.calm .eyebrow { color: var(--muted); }
+body.calm mark { background: var(--mark); color: var(--on-mark); }
+body.calm button:focus-visible { outline-color: var(--text); }
+.actions.equal { display: grid; grid-template-columns: 1fr 1fr; }
+
 @media (max-width: 520px) {
   h1 { font-size: 30px; }
   dd { font-size: 19px; }
   .actions button { width: 100%; }
+  .actions.equal { grid-template-columns: 1fr; }
 }

@@ -29,12 +29,6 @@
   "warnHeadlineNoBrand": {
     "message": "This site is on a list of known scams"
   },
-  "warnLead": {
-    "message": "The address looks right but belongs to someone else. Do not enter your phone number, login code or password here."
-  },
-  "warnLeadNoBrand": {
-    "message": "Do not enter your phone number, login code or password here."
-  },
   "warnYouOpened": {
     "message": "You opened"
   },
@@ -52,9 +46,6 @@
   },
   "btnStay": {
     "message": "Stay anyway"
-  },
-  "btnTrust": {
-    "message": "I trust this site"
   },
   "btnUntrust": {
     "message": "Stop trusting"
@@ -92,18 +83,6 @@
   "reasonBlocklist": {
     "message": "The address is on a public list of known scam sites."
   },
-  "statusGenuine": {
-    "message": "Genuine"
-  },
-  "statusWarn": {
-    "message": "Doubtful"
-  },
-  "statusBad": {
-    "message": "Looks like a fake"
-  },
-  "statusTrusted": {
-    "message": "Trusted"
-  },
   "popupGenuine": {
     "message": "This is the real $1 site"
   },
@@ -112,9 +91,6 @@
   },
   "popupWarn": {
     "message": "Looks like $1, but the address differs"
-  },
-  "popupWarnText": {
-    "message": "The site may be honest. Still, better not to sign in here."
   },
   "popupBypassedText": {
     "message": "You chose to stay."
@@ -135,7 +111,7 @@
     "message": "It is not on the list and does not resemble any site on it."
   },
   "popupSettings": {
-    "message": "Site list and trusted sites"
+    "message": "Settings and site list"
   },
   "optionsTitle": {
     "message": "Dvoinik"
@@ -144,7 +120,7 @@
     "message": "Trusted sites"
   },
   "optionsTrustedText": {
-    "message": "Sites you marked yourself. Dvoinik does not check them. The list is kept in this browser only."
+    "message": "Sites where you chose “Continue” or turned the warning off. Dvoinik does not check them. The list is kept in this browser only."
   },
   "optionsTrustedEmpty": {
     "message": "Nothing here yet."
@@ -157,5 +133,95 @@
   },
   "optionsAbout": {
     "message": "Version $1. Known fakes on the list: $2. The extension makes no network requests."
+  },
+  "warnLead": {
+    "message": "The address looks right but belongs to someone else."
+  },
+  "adviceTelegram": {
+    "message": "Do not enter your phone number, login code or password here."
+  },
+  "adviceFragment": {
+    "message": "Do not log in with Telegram or connect your wallet here."
+  },
+  "adviceWallet": {
+    "message": "Do not enter your wallet's secret words or connect the wallet here."
+  },
+  "adviceSteam": {
+    "message": "Do not enter your login, password or Steam Guard code here. Do not approve a sign-in in the Steam app."
+  },
+  "adviceDiscord": {
+    "message": "Do not enter your email or password here, and do not scan a QR code with the Discord app."
+  },
+  "adviceOther": {
+    "message": "Do not enter passwords, codes from messages or card details here."
+  },
+  "reasonSplit": {
+    "message": "The real name is broken up with a hyphen."
+  },
+  "reasonJunk": {
+    "message": "A few extra characters are added to the real name."
+  },
+  "reasonHosting": {
+    "message": "The site is on free hosting, where anyone can make a page with any name."
+  },
+  "reasonUserinfo": {
+    "message": "The browser ignores everything before the @ sign. The actual site is $1."
+  },
+  "askTabTitle": {
+    "message": "Check the address"
+  },
+  "askEyebrow": {
+    "message": "Dvoinik asks you to check the address"
+  },
+  "askLead": {
+    "message": "This may be an honest site. Look at the address and decide where you meant to go."
+  },
+  "askOpenReal": {
+    "message": "Open the real $1"
+  },
+  "askContinue": {
+    "message": "Continue to this site"
+  },
+  "askNote": {
+    "message": "Dvoinik asks about this site once. After “Continue” the site appears among trusted sites in the settings, where you can remove it."
+  },
+  "btnTrust": {
+    "message": "Stop asking about this site"
+  },
+  "popupAskText": {
+    "message": "Decide on the page: open the real site or continue."
+  },
+  "popupWarnText": {
+    "message": "The site may be honest. Still, better not to sign in here."
+  },
+  "popupThisSite": {
+    "message": "This site:"
+  },
+  "linkNeverWarn": {
+    "message": "Never warn about this site again"
+  },
+  "confirmHeadline": {
+    "message": "Turn off the warning for this site?"
+  },
+  "confirmText": {
+    "message": "Dvoinik considers it a fake and will no longer be able to stop you. Compare the addresses once more. If someone in a chat asks you to turn this off, they are a scammer."
+  },
+  "confirmNo": {
+    "message": "Keep the warning"
+  },
+  "confirmYes": {
+    "message": "Turn off for this site"
+  },
+  "optionsAsk": {
+    "message": "Doubtful sites"
+  },
+  "optionsAskText": {
+    "message": "When an address resembles a protected site but Dvoinik is not sure, it asks once where you meant to go."
+  },
+  "optionsAskOff": {
+    "message": "Do not ask about doubtful sites"
+  },
+  "optionsAskOffText": {
+    "message": "Only a yellow mark on the extension icon will remain."
   }
 }

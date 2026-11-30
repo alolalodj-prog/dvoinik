@@ -1,5 +1,8 @@
-// Страница настроек: доверенные сайты и список того, что защищается.
-import { api, getDetector, getTrusted, removeTrusted, t, localizePage } from './runtime.js';
+// Страница настроек: доверенные сайты, вопросы про сомнительные сайты и
+// список того, что защищается.
+import {
+  api, getDetector, getTrusted, removeTrusted, getAskDoubtful, setAskDoubtful, t, localizePage,
+} from './runtime.js';
 
 localizePage();
 document.title = t('optionsTitle');
@@ -45,5 +48,17 @@ async function renderBrands() {
   ]);
 }
 
+async function renderAsk() {
+  const box = $('ask-off');
+  box.checked = !(await getAskDoubtful());
+  box.addEventListener('change', () => setAskDoubtful(!box.checked));
+  document.documentElement.dataset.ready = '1';
+}
+
+// ?theme=dark|light — только для снимков оформления.
+const theme = new URLSearchParams(location.search).get('theme');
+if (theme) document.documentElement.dataset.theme = theme;
+
 renderTrusted();
 renderBrands();
+renderAsk();

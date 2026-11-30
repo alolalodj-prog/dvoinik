@@ -10,16 +10,18 @@ let detectorPromise;
 export function getDetector() {
   detectorPromise ??= (async () => {
     const read = async (file) => (await fetch(api.runtime.getURL('data/' + file))).text();
-    const [pslText, sites, lures, blocklistText] = await Promise.all([
+    const [pslText, sites, lures, zones, blocklistText] = await Promise.all([
       read('public_suffix_list.dat'),
       read('sites.json'),
       read('lures.json'),
+      read('zones.json'),
       read('blocklist.txt'),
     ]);
     return createDetector({
       pslText,
       sites: JSON.parse(sites),
       lures: JSON.parse(lures),
+      zones: JSON.parse(zones),
       blocklistText,
     });
   })();
@@ -57,28 +59,62 @@ export async function addBypass(domain) {
   if (!list.includes(domain)) await api.storage.session.set({ bypass: [...list, domain] });
 }
 
+// Настройка «не спрашивать про сомнительные сайты». По умолчанию спрашиваем.
+export async function getAskDoubtful() {
+  const { askDoubtful = true } = await api.storage.local.get('askDoubtful');
+  return askDoubtful;
+}
+
+export async function setAskDoubtful(on) {
+  if (on) await api.storage.local.remove('askDoubtful');
+  else await api.storage.local.set({ askDoubtful: false });
+}
+
 /**
  * Вердикт для адреса с учётом решений человека.
- * state: none | genuine | warn | block | trusted | bypassed
+ * state: none | genuine | ask | warn | block | trusted | bypassed
+ *   ask  — сомнительный сайт, показываем страницу-вопрос
+ *   warn — сомнительный сайт, но вопросы выключены: только пометка на значке
  */
 export async function evaluate(url) {
-  let host;
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return { state: 'none' };
-    host = u.hostname;
-  } catch {
-    return { state: 'none' };
-  }
   const detector = await getDetector();
-  const verdict = detector.classify(host);
+  const verdict = detector.classifyUrl(url);
   if (verdict.level === 'warn' || verdict.level === 'block') {
     if ((await getTrusted()).includes(verdict.domain)) return { state: 'trusted', verdict };
-    if (verdict.level === 'block' && (await getBypass()).includes(verdict.domain)) {
-      return { state: 'bypassed', verdict };
+    if (verdict.level === 'block') {
+      return { state: (await getBypass()).includes(verdict.domain) ? 'bypassed' : 'block', verdict };
     }
+    return { state: (await getAskDoubtful()) ? 'ask' : 'warn', verdict };
   }
   return { state: verdict.level, verdict };
+}
+
+/** Адрес сайта из адреса нашей страницы предупреждения или вопроса (после #). */
+export function targetFromHash(hash) {
+  try {
+    const u = new URL(decodeURIComponent(hash.slice(1)));
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u;
+  } catch {
+    // Мусор вместо адреса.
+  }
+  return null;
+}
+
+/** Рисует поддельный адрес с подсветкой отличий от настоящего. */
+export function renderDiff(el, parts) {
+  el.replaceChildren(
+    ...parts.map((part) => {
+      const node = document.createElement(part.same ? 'span' : 'mark');
+      node.textContent = part.text;
+      return node;
+    }),
+  );
+}
+
+/** Совет, что не делать на подделке: зависит от типа сайта из sites.json. */
+export function adviceText(type) {
+  const key = 'advice' + String(type || 'other').replace(/^./, (c) => c.toUpperCase());
+  return api.i18n.getMessage(key) || api.i18n.getMessage('adviceOther');
 }
 
 export const t = (key, subs) => api.i18n.getMessage(key, subs) || key;
@@ -107,6 +143,14 @@ export function reasonText(v) {
       return t('reasonOtherTld');
     case 'subdomain':
       return t('reasonSubdomain', [v.brandName, owner]);
+    case 'split':
+      return t('reasonSplit');
+    case 'junk':
+      return t('reasonJunk');
+    case 'hosting':
+      return t('reasonHosting');
+    case 'userinfo':
+      return t('reasonUserinfo', [owner]);
     case 'blocklist':
       return t('reasonBlocklist');
     default:

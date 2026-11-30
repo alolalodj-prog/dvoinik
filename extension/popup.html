@@ -7,10 +7,13 @@
 </head>
 <body>
   <main id="card" data-state="loading">
-    <p class="status" id="status"></p>
     <h1 id="headline"></h1>
     <p class="host" id="host" translate="no"></p>
     <p class="text" id="text"></p>
+    <p class="real" id="this-line" hidden>
+      <span data-i18n="popupThisSite"></span>
+      <strong id="this-site" translate="no"></strong>
+    </p>
     <p class="real" id="real-line" hidden>
       <span data-i18n="popupRealAddress"></span>
       <strong id="real" translate="no"></strong>
@@ -19,7 +22,12 @@
       <button type="button" id="open-real" class="primary" data-i18n="btnOpenReal" hidden></button>
       <button type="button" id="trust" class="secondary" data-i18n="btnTrust" hidden></button>
       <button type="button" id="untrust" class="secondary" data-i18n="btnUntrust" hidden></button>
+      <button type="button" id="confirm-no" class="primary" data-i18n="confirmNo" hidden></button>
+      <button type="button" id="confirm-yes" class="secondary" data-i18n="confirmYes" hidden></button>
     </div>
+    <p class="more" id="never-line" hidden>
+      <button type="button" id="never" class="quiet" data-i18n="linkNeverWarn"></button>
+    </p>
   </main>
   <footer>
     <button type="button" id="settings" class="quiet" data-i18n="popupSettings"></button>

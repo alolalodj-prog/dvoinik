@@ -1,9 +1,10 @@
 // Фоновый скрипт. Видит только адрес вкладки (не содержимое страницы),
 // сравнивает его со списком и либо молчит, либо меняет значок, либо
-// открывает предупреждение. В сеть не ходит.
+// открывает предупреждение или вопрос. В сеть не ходит.
 import { api, evaluate, t } from './runtime.js';
 
 const WARNING_PAGE = api.runtime.getURL('warning.html');
+const QUESTION_PAGE = api.runtime.getURL('question.html');
 
 const ICONS = {
   genuine: 'ok',
@@ -35,11 +36,13 @@ async function showState(tabId, state, verdict) {
 }
 
 async function check(tabId, url, { paint }) {
-  if (!url || url.startsWith(WARNING_PAGE)) return;
+  if (!url || url.startsWith(WARNING_PAGE) || url.startsWith(QUESTION_PAGE)) return;
   const { state, verdict } = await evaluate(url);
-  if (state === 'block') {
+  // Подделка — предупреждение; сомнительный сайт — спокойный вопрос.
+  if (state === 'block' || state === 'ask') {
+    const page = state === 'block' ? WARNING_PAGE : QUESTION_PAGE;
     try {
-      await api.tabs.update(tabId, { url: WARNING_PAGE + '#' + encodeURIComponent(url) });
+      await api.tabs.update(tabId, { url: page + '#' + encodeURIComponent(url) });
     } catch {
       // Вкладки уже нет.
     }

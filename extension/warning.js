@@ -1,49 +1,34 @@
 // Страница предупреждения. Адрес подделки приходит после # в адресе этой
 // страницы; вердикт считается заново здесь же, на слово ничему не верим.
-import { api, getDetector, addBypass, t, localizePage, reasonText } from './runtime.js';
+import {
+  api, getDetector, addBypass, t, localizePage, reasonText, adviceText, targetFromHash, renderDiff,
+} from './runtime.js';
 import { diffAddress } from './core/diff.js';
 
-// Какой из двух вариантов оформления показывать. После выбора второй
-// вариант и этот переключатель можно удалить.
-const DEFAULT_VARIANT = 'a';
-
-const params = new URLSearchParams(location.search);
-const variant = params.get('v') === 'b' ? 'b' : params.get('v') === 'a' ? 'a' : DEFAULT_VARIANT;
-document.getElementById('variant-css').href = `warning-${variant}.css`;
-if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+// ?theme=dark|light — только для снимков оформления.
+const theme = new URLSearchParams(location.search).get('theme');
+if (theme) document.documentElement.dataset.theme = theme;
 
 localizePage();
 
 const $ = (id) => document.getElementById(id);
 
-let target = null;
-try {
-  const u = new URL(decodeURIComponent(location.hash.slice(1)));
-  if (u.protocol === 'http:' || u.protocol === 'https:') target = u;
-} catch {
-  // Мусор вместо адреса: покажем общее предупреждение без кнопки «остаться».
-}
-
+const target = targetFromHash(location.hash);
 const detector = await getDetector();
-const verdict = target ? detector.classify(target.hostname) : { level: 'none' };
+const verdict = target ? detector.classifyUrl(target.href) : { level: 'none' };
 const known = verdict.level === 'block' || verdict.level === 'warn';
 const brand = known ? verdict.brandName : null;
 
 $('headline').textContent = brand ? t('warnHeadline', [brand]) : t('warnHeadlineNoBrand');
-$('lead').textContent = brand ? t('warnLead') : t('warnLeadNoBrand');
+$('lead').textContent = (brand ? t('warnLead') + ' ' : '') + adviceText(known ? verdict.type : 'other');
 document.title = t('warnTabTitle');
 
-const shown = (known ? verdict.hostUnicode : target?.hostname || '').replace(/^www\./, '');
-const fake = $('fake');
+const shown = known ? verdict.shown : (target?.hostname || '').replace(/^www\./, '');
 if (brand && verdict.official) {
-  for (const part of diffAddress(shown, verdict.official)) {
-    const el = document.createElement(part.same ? 'span' : 'mark');
-    el.textContent = part.text;
-    fake.append(el);
-  }
+  renderDiff($('fake'), diffAddress(shown, verdict.official));
   $('real').textContent = verdict.official;
 } else {
-  fake.textContent = shown;
+  $('fake').textContent = shown;
   $('real-row').hidden = true;
   $('open-real').hidden = true;
 }
@@ -65,8 +50,9 @@ $('close').addEventListener('click', async () => {
   }
 });
 
+// Кнопка ведёт ровно на тот адрес, что показан в строке «Настоящий адрес».
 $('open-real').addEventListener('click', () => {
-  if (verdict.main) location.replace(verdict.main);
+  if (verdict.open) location.replace(verdict.open);
 });
 
 if (target && known) {

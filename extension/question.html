@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="askTabTitle"></title>
+  <link rel="icon" href="icons/warn-32.png">
+  <link rel="stylesheet" href="warning.css">
+  <script type="module" src="question.js"></script>
+</head>
+<body class="calm">
+  <main>
+    <p class="eyebrow" data-i18n="askEyebrow"></p>
+    <h1 id="headline"></h1>
+    <p class="lead" data-i18n="askLead"></p>
+
+    <dl class="addresses">
+      <div class="row row-fake">
+        <dt data-i18n="warnYouOpened"></dt>
+        <dd id="fake" translate="no"></dd>
+      </div>
+      <div class="row row-real">
+        <dt data-i18n="warnRealAddress"></dt>
+        <dd id="real" translate="no"></dd>
+      </div>
+    </dl>
+
+    <p class="reason" id="reason"></p>
+
+    <div class="actions equal">
+      <button type="button" id="open-real" class="secondary"></button>
+      <button type="button" id="continue" class="secondary" data-i18n="askContinue"></button>
+    </div>
+
+    <p class="note" data-i18n="askNote"></p>
+  </main>
+</body>
+</html>

@@ -123,14 +123,18 @@ export async function startBrowser({ lang = 'ru', colorScheme = 'light' } = {}) 
   };
 }
 
-/** Ждёт, пока вкладка окажется на странице предупреждения. */
-export async function waitForWarning(page) {
+/** Ждёт, пока вкладка окажется на странице расширения: warning или question. */
+export async function waitForOwnPage(page, name) {
   // Переход на подделку обрывается на полпути, поэтому просто смотрим на адрес.
+  const re = new RegExp(`^chrome-extension://[a-z]+/${name}\\.html`);
   await eventually(() => {
-    if (!/^chrome-extension:\/\/[a-z]+\/warning\.html/.test(page.url())) throw new Error('ещё не предупреждение: ' + page.url());
+    if (!re.test(page.url())) throw new Error(`ещё не ${name}: ${page.url()}`);
   });
   await page.waitForSelector('html[data-ready="1"]');
 }
+
+export const waitForWarning = (page) => waitForOwnPage(page, 'warning');
+export const waitForQuestion = (page) => waitForOwnPage(page, 'question');
 
 /** Повторяет проверку, пока она не пройдёт (значок меняется не мгновенно). */
 export async function eventually(check, { timeout = 5000 } = {}) {

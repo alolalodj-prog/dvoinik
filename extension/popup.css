@@ -30,20 +30,8 @@ body {
 }
 main { padding: 16px 16px 14px; border-top: 6px solid var(--line); }
 main[data-state="genuine"] { border-top-color: var(--ok); }
-main[data-state="warn"] { border-top-color: var(--warn-bar); }
+main[data-state="warn"], main[data-state="ask"] { border-top-color: var(--warn-bar); }
 main[data-state="bypassed"], main[data-state="block"] { border-top-color: var(--bad); }
-
-.status {
-  margin: 0 0 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-main[data-state="genuine"] .status { color: var(--ok); }
-main[data-state="warn"] .status { color: var(--warn); }
-main[data-state="bypassed"] .status, main[data-state="block"] .status { color: var(--bad); }
 
 h1 { margin: 0 0 6px; font-size: 18px; line-height: 1.25; font-weight: 700; }
 .host {
@@ -52,7 +40,9 @@ h1 { margin: 0 0 6px; font-size: 18px; line-height: 1.25; font-weight: 700; }
   overflow-wrap: anywhere;
 }
 .text { margin: 0 0 10px; color: var(--muted); }
-.real { margin: 0 0 12px; }
+.real { margin: 0 0 12px; overflow-wrap: anywhere; }
+.real + .real { margin-top: -6px; }
+.more { margin: 12px 0 0; }
 .real strong { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .actions { display: flex; flex-direction: column; gap: 8px; }
 button { font: inherit; cursor: pointer; border-radius: 3px; }

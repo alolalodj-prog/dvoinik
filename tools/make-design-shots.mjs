@@ -1,67 +1,102 @@
-// Снимки двух вариантов страницы предупреждения — в папку design/.
+// Снимки оформления — в папку design/.
 //   node tools/make-design-shots.mjs
-// Подделки здесь выдуманные и никуда не ведут: страница предупреждения
-// открывается напрямую, сам «поддельный» адрес не загружается.
+// Подделки здесь выдуманные и никуда не ведут: страницы расширения
+// открываются напрямую, сам «поддельный» адрес не загружается (для окошка —
+// выдуманные имена, направленные на 127.0.0.1).
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { startBrowser, waitForWarning, ROOT } from '../tests/e2e/helpers.mjs';
+import { startBrowser, waitForWarning, waitForQuestion, ROOT } from '../tests/e2e/helpers.mjs';
 
 const OUT = join(ROOT, 'design');
 mkdirSync(OUT, { recursive: true });
 
-const CASES = [
-  ['combo', 'https://telegram-login.com/auth'],
-  ['hidden', 'https://fragment.com.gift-claim.xyz/username'],
-  ['letters', 'https://stearncommunity.com/id/trade'],
-];
+const WIDE = { width: 1280, height: 800 };
+const NARROW = { width: 390, height: 800 };
+
+// [имя снимка, страница, адрес, { тема, узкий экран }]
+const PAGES = {
+  ru: [
+    ['warning-ru', 'warning', 'https://telegram-login.com/auth'],
+    ['warning-ru-dark', 'warning', 'https://telegram-login.com/auth', { theme: 'dark' }],
+    ['warning-ru-narrow', 'warning', 'https://telegram-login.com/auth', { narrow: true }],
+    ['warning-ru-steam-letters', 'warning', 'https://stearncommunity.com/id/trade'],
+    ['warning-ru-fragment-hidden', 'warning', 'https://fragment.com.gift-claim.xyz/username'],
+    ['warning-ru-at-sign', 'warning', 'https://steamcommunity.com@trade-offers.example/id'],
+    ['warning-ru-wallet', 'warning', 'https://ton-keeper.com/connect'],
+    ['question-ru', 'question', 'https://discord.top/invite'],
+    ['question-ru-dark', 'question', 'https://discord.top/invite', { theme: 'dark' }],
+    ['question-ru-narrow', 'question', 'https://discord.top/invite', { narrow: true }],
+    ['question-ru-extra-word', 'question', 'https://join-telegram.com/'],
+  ],
+  en: [
+    ['warning-en', 'warning', 'https://discord-nitro.shop/claim'],
+    ['question-en', 'question', 'https://discord.top/invite'],
+  ],
+};
+
+async function popupShot(b, name, tab, { dark = false, step } = {}) {
+  const popup = await b.context.newPage();
+  await popup.setViewportSize({ width: 340, height: 300 });
+  await popup.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+  await popup.goto(b.ext(`popup.html?tab=${await b.tabId(tab)}`));
+  await popup.waitForSelector('html[data-ready="1"]');
+  if (step) {
+    await popup.locator('#never').click();
+    await popup.waitForSelector('html[data-step="confirm"]');
+  }
+  await popup.screenshot({ path: join(OUT, `${name}.png`), fullPage: true });
+  await popup.close();
+}
 
 for (const lang of ['ru', 'en']) {
   const b = await startBrowser({ lang });
   const page = await b.context.newPage();
-  for (const variant of ['a', 'b']) {
-    for (const [name, url] of CASES) {
-      if (lang === 'en' && name !== 'combo') continue;
-      await page.goto('about:blank');
-      await page.goto(b.ext(`warning.html?v=${variant}#${encodeURIComponent(url)}`));
-      await page.waitForSelector('html[data-ready="1"]');
-      await page.screenshot({ path: join(OUT, `warning-${variant}-${lang}-${name}.png`) });
-    }
-    if (lang === 'ru') {
-      await page.setViewportSize({ width: 390, height: 780 });
-      await page.goto('about:blank');
-      await page.goto(b.ext(`warning.html?v=${variant}#${encodeURIComponent(CASES[0][1])}`));
-      await page.waitForSelector('html[data-ready="1"]');
-      await page.screenshot({ path: join(OUT, `warning-${variant}-ru-narrow.png`) });
-      await page.setViewportSize({ width: 1280, height: 800 });
-    }
-  }
-  if (lang === 'ru') {
+  for (const [name, kind, url, opt = {}] of PAGES[lang]) {
+    await page.setViewportSize(opt.narrow ? NARROW : WIDE);
     await page.goto('about:blank');
-    await page.goto(b.ext(`warning.html?v=a&theme=dark#${encodeURIComponent(CASES[0][1])}`));
-    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(b.ext(`${kind}.html${opt.theme ? '?theme=' + opt.theme : ''}#${encodeURIComponent(url)}`));
     await page.waitForSelector('html[data-ready="1"]');
-    await page.screenshot({ path: join(OUT, 'warning-a-ru-dark.png') });
+    await page.screenshot({ path: join(OUT, `${name}.png`) });
   }
+  await page.close();
+
+  // Окошко расширения. Сайты — выдуманные имена на 127.0.0.1.
+  const genuine = await b.context.newPage();
+  await genuine.goto(b.secureSite('telegram.org'));
+  const ask = await b.context.newPage();
+  await ask.goto(b.site('discord.example')).catch(() => {});
+  await waitForQuestion(ask);
+  const fake = await b.context.newPage();
+  await fake.goto(b.site('telegram-login.example')).catch(() => {});
+  await waitForWarning(fake);
+
   if (lang === 'ru') {
-    // Окошко расширения в четырёх состояниях. Сайты — выдуманные имена на 127.0.0.1.
-    const states = [
-      ['genuine', b.secureSite('telegram.org')],
-      ['doubtful', b.site('discord.example')],
-      ['silent', b.site('plain-blog.example')],
-      ['fake', b.site('telegram-login.example')],
-    ];
-    for (const [name, url] of states) {
-      const tab = await b.context.newPage();
-      await tab.goto(url).catch(() => {});
-      if (name === 'fake') await waitForWarning(tab);
-      const popup = await b.context.newPage();
-      await popup.setViewportSize({ width: 340, height: 300 });
-      await popup.goto(b.ext(`popup.html?tab=${await b.tabId(tab)}`));
-      await popup.waitForSelector('html[data-ready="1"]');
-      await popup.screenshot({ path: join(OUT, `popup-${name}.png`), fullPage: true });
-      await popup.close();
-      await tab.close();
-    }
+    const silent = await b.context.newPage();
+    await silent.goto(b.site('plain-blog.example'));
+    await popupShot(b, 'popup-ru-genuine', genuine);
+    await popupShot(b, 'popup-ru-silent', silent);
+    await popupShot(b, 'popup-ru-question', ask);
+    await popupShot(b, 'popup-ru-question-dark', ask, { dark: true });
+    await popupShot(b, 'popup-ru-fake', fake);
+    await popupShot(b, 'popup-ru-fake-dark', fake, { dark: true });
+    await fake.locator('#stay').click();
+    await fake.waitForURL(b.site('telegram-login.example'));
+    await popupShot(b, 'popup-ru-stayed', fake);
+    await popupShot(b, 'popup-ru-stayed-step2', fake, { step: true });
+    await popupShot(b, 'popup-ru-stayed-step2-dark', fake, { step: true, dark: true });
+    await ask.locator('#continue').click();
+    await ask.waitForURL(b.site('discord.example'));
+    await popupShot(b, 'popup-ru-trusted', ask);
+
+    const options = await b.context.newPage();
+    await options.setViewportSize({ width: 900, height: 900 });
+    await options.goto(b.ext('options.html'));
+    await options.waitForSelector('html[data-ready="1"]');
+    await options.waitForSelector('#brands tr');
+    await options.screenshot({ path: join(OUT, 'settings-ru.png'), fullPage: true });
+  } else {
+    await popupShot(b, 'popup-en-question', ask);
+    await popupShot(b, 'popup-en-fake', fake);
   }
   await b.close();
 }
