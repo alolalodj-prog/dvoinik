@@ -12,7 +12,12 @@ import { join } from 'node:path';
 import { startBrowser, waitForWarning, eventually, EXTENSION } from './helpers.mjs';
 
 const many = (n, tag = '') => Array.from({ length: n }, (_, i) => `my-telegram-chat${tag}-${i}.example`);
-const GOOD = ['# Список для теста', ...many(700), 'telegram.org', 'steampay.com', 'plain-blog.example'].join('\n') + '\n';
+// Новый список сравнивается по размеру со встроенным, поэтому «хороший»
+// делаем той же величины, а «похудевший» — в десять раз меньше.
+const BUNDLED = readFileSync(join(EXTENSION, 'data', 'blocklist.txt'), 'utf8')
+  .split('\n').filter((l) => l && !l.startsWith('#')).length;
+const N = BUNDLED;
+const GOOD = ['# Список для теста', ...many(N), 'telegram.org', 'steampay.com', 'plain-blog.example'].join('\n') + '\n';
 
 let b;
 let server;
@@ -22,10 +27,10 @@ const seen = []; // запросы за списком: что именно ра
 
 const RESPONSES = {
   good: (res) => res.end(GOOD),
-  garbage: (res) => res.end(many(700).join('\n') + '\n<script>alert(1)</script>\n'),
+  garbage: (res) => res.end(many(N).join('\n') + '\n<script>alert(1)</script>\n'),
   huge: (res) => res.end('a-telegram-x.example\n'.repeat(150000)), // около 3 МБ
   empty: (res) => res.end(''),
-  shrunk: (res) => res.end(many(50).join('\n')),
+  shrunk: (res) => res.end(many(Math.floor(N / 10)).join('\n')),
   redirect: (res) => {
     res.writeHead(302, { location: '/elsewhere.txt', 'access-control-allow-origin': '*' });
     res.end();
@@ -145,11 +150,11 @@ test('хороший список принимается: новые подде�
   const before = Number(await page.locator('#list-status').getAttribute('data-count'));
   const r = await checkNow(page, 'good');
   assert.equal(r.error, '');
-  assert.equal(r.count, before + 700);
+  assert.equal(r.count, before + N);
   assert.match(await page.locator('#list-status').textContent(), /^Список обновлён: .*20\d\d.*, записей: \d+\.$/);
 
   const { remoteList } = await stored();
-  assert.equal(remoteList.hosts.length, 700);
+  assert.equal(remoteList.hosts.length, N);
   // Настоящий сайт, сайт из not_fake и посторонний адрес в работу не взяты.
   for (const h of ['telegram.org', 'steampay.com', 'plain-blog.example']) assert.ok(!remoteList.hosts.includes(h), h);
 
@@ -167,8 +172,8 @@ test('хороший список принимается: новые подде�
   // После хорошего списка плохой его не затирает.
   const again = await checkNow(page, 'shrunk');
   assert.equal(again.error, 'shrunk');
-  assert.equal(again.count, before + 700);
-  assert.equal((await stored()).remoteList.hosts.length, 700);
+  assert.equal(again.count, before + N);
+  assert.equal((await stored()).remoteList.hosts.length, N);
   await page.close();
 });
 

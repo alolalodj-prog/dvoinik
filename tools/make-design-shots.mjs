@@ -4,8 +4,9 @@
 // открываются напрямую, сам «поддельный» адрес не загружается (для окошка —
 // выдуманные имена, направленные на 127.0.0.1).
 import { join } from 'node:path';
-import { mkdirSync } from 'node:fs';
-import { startBrowser, waitForWarning, waitForQuestion, ROOT } from '../tests/e2e/helpers.mjs';
+import { mkdirSync, mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { startBrowser, waitForWarning, waitForQuestion, ROOT, EXTENSION } from '../tests/e2e/helpers.mjs';
 
 const OUT = join(ROOT, 'design');
 mkdirSync(OUT, { recursive: true });
@@ -93,11 +94,38 @@ for (const lang of ['ru', 'en']) {
     await options.goto(b.ext('options.html'));
     await options.waitForSelector('html[data-ready="1"]');
     await options.waitForSelector('#brands tr');
+    await options.waitForSelector('#list-status[data-count]');
     await options.screenshot({ path: join(OUT, 'settings-ru.png'), fullPage: true });
   } else {
     await popupShot(b, 'popup-en-question', ask);
     await popupShot(b, 'popup-en-fake', fake);
   }
   await b.close();
+}
+// Настройки с включённым обновлением списка: временная копия расширения с
+// заполненным адресом. Имя в адресе выдуманное; за минуту жизни этого
+// браузера расширение никуда не обращается, а все имена и так направлены
+// на 127.0.0.1.
+{
+  const copy = mkdtempSync(join(tmpdir(), 'dvoinik-shots-'));
+  cpSync(EXTENSION, copy, { recursive: true });
+  const config = readFileSync(join(copy, 'config.js'), 'utf8').replace(
+    "BLOCKLIST_URL = ''",
+    "BLOCKLIST_URL = 'https://raw.githubusercontent.com/example/dvoinik/blocklist/blocklist.txt'",
+  );
+  writeFileSync(join(copy, 'config.js'), config);
+  const b = await startBrowser({ lang: 'ru', extensionDir: copy });
+  for (const [name, scheme] of [['settings-ru-update-on', 'light'], ['settings-ru-update-on-dark', 'dark']]) {
+    const options = await b.context.newPage();
+    await options.setViewportSize({ width: 900, height: 900 });
+    await options.emulateMedia({ colorScheme: scheme });
+    await options.goto(b.ext('options.html'));
+    await options.waitForSelector('#list-status[data-count]');
+    await options.waitForSelector('#brands tr');
+    await options.screenshot({ path: join(OUT, `${name}.png`), fullPage: true });
+    await options.close();
+  }
+  await b.close();
+  rmSync(copy, { recursive: true, force: true });
 }
 console.log('снимки в design/');

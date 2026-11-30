@@ -7,7 +7,7 @@ to be Telegram, Fragment, Steam or Discord in order to steal an account — Dvoi
 (“the double”) keeps it from opening and shows how its address differs from the real one.
 
 Everything is computed inside the browser. The extension looks at the address only,
-does not read pages and sends nothing anywhere.
+does not read pages and never sends the addresses you open anywhere.
 
 ![Warning page](design/warning-en.png)
 
@@ -56,7 +56,7 @@ It protects from sites whose **address** imitates a known one:
 - **Catch every new trick.** An address that does not contain a protected name (say, `secure-messenger-auth.com`) is an ordinary site to Dvoinik. It will also let through `name-randomword.com` unless that address is already on the known-scam list, because honest sites are named that way too.
 - **Look at page content.** If a page on an unrelated address looks like a Telegram login form, Dvoinik will not notice.
 - **Protect from scams inside real sites**: a scam channel on `t.me`, a bot, a message from “support”. The green icon only means the address is real.
-- **Keep up with the newest fakes.** The known-scam list is updated with the extension, not hourly.
+- **Keep up with the newest fakes.** Fakes live for hours or days. The list of known fakes is currently updated only together with the extension; automatic updating is prepared but switched off (see below). Even with it, no live open list knows fakes of Telegram, Fragment and the wallets well — the rules do most of the work.
 - In the first fraction of a second a fake page may start loading before the warning replaces it.
 
 Dvoinik is an extra check, not a substitute for attention and two-step verification.
@@ -82,22 +82,26 @@ has not yet been tried in Firefox itself.
 
 ## Permissions
 
-Two permissions, and no access to site content at all.
+Three permissions, and no access to site content at all. They add no install-time warnings beyond the one described below.
 
 | Permission | In plain words |
 |---|---|
 | `webNavigation` | To learn the address of the page you are navigating to. Without it there is nothing to compare. The browser describes this at install time as “Read your browsing history” — there is no narrower permission for seeing an address. Dvoinik neither reads nor stores history. |
-| `storage` | To keep, in your browser, the list of sites where you chose “Continue”, and the “do not ask” setting. |
+| `storage` | To keep, in your browser, the list of sites where you chose “Continue”, the settings and the downloaded list of fakes. |
+| `alarms` | A timer: “check for a list update every six hours”. While updating is off, no timer is set. |
 
-Not requested: page access (`host_permissions`, content scripts), tabs, cookies,
-downloads, network. The code contains no internet requests — a test enforces that.
+Not requested: access to pages or sites (`host_permissions`, content scripts),
+tabs, cookies, downloads. The code contains exactly one internet request — for
+the list of fakes, to a single address, and it is switched off. A test enforces that.
 
 ## Privacy
 
 - Addresses are sent nowhere: comparison happens inside the browser.
 - No analytics, no identifiers, no remote code.
 - Nothing about visited sites is saved. The only things written to disk are the trusted list — when you press “Continue to this site” or turn a warning off yourself — and the “do not ask” setting. “Stay anyway” is remembered in memory until the browser closes.
-- Lists are updated with the extension itself, so an update cannot reveal which sites you open.
+- Right now the extension makes no network requests at all: the list address in [`extension/config.js`](extension/config.js) is empty.
+- Once updating is enabled, the extension will download one list file every six hours — the same file for everyone, with no cookies, no parameters and nothing about you. The server sees only what any server sees: your IP address and that a browser made the request. It cannot learn which sites you open: comparison still happens in the browser.
+- Updating can be turned off in the settings; the extension then makes no network requests at all.
 
 ## How the comparison works
 
@@ -109,13 +113,17 @@ downloads, network. The code contains no internet requests — a test enforces t
 | Rule | Example | Verdict |
 |---|---|---|
 | Real address inside someone else's | `fragment.com.gift.xyz`, `steamcommunity.com-profile.ru` | red |
-| Real address before an @ sign | `steamcommunity.com@something.ru` | red |
-| Look-alike characters | `disc0rd.com`, `tеlegram.org` with a Cyrillic “е”, `dіscord.com` with a Ukrainian “і” | red |
-| Name broken up with a hyphen | `steam-community.com`, `gram-wallet.io` | red |
+| Real address, or a fake of it, before an @ sign | `steamcommunity.com@something.ru`, `steamcommunity.com%2Ftrade@something.ru` | red |
+| A bare word before an @ sign | `mytelegrambot@dev.azure.com` | nothing |
+| Look-alike characters, with any word next to them | `disc0rd.com`, `tеlegram.org` with a Cyrillic “е”, `dіscord.com` with a Ukrainian “і”, `teiegram-x.com` | red |
+| Name broken up with a hyphen | `steam-community.com`, `ton-keeper.com` | red |
+| A name made of ordinary words, hyphenated or in another zone | `ton-hub.com`, `keeperwallet.app` | question |
+| The same on a cheap zone or with a lure | `keeper-wallet.top`, `ton-hub-airdrop.com` | red |
 | Letters swapped or dropped, same zone | `telegrm.org`, `dicsord.com` | red |
 | One letter replaced or added | `telegrem.top` | question |
 | Name + a sign-in word or the site's own lure | `telegram-login.com`, `discord-hypesquad.com` | red |
-| Long name (steamcommunity, steampowered) + anything | `steamcommunity-ticket.cfd`, `store-steampowered.com` | red |
+| Long name + anything | `steamcommunity-ticket.cfd`, `store-steampowered.com` | red |
+| “steampowered” + an ordinary word, no lures | `steampoweredkids.com` | nothing |
 | Name + a gift, group or download word | `telegram-premium.net`, `join-discord.com` | question |
 | The same on a cheap zone or free hosting | `telegram-premium.shop` | red |
 | Name + short junk after a hyphen | `telegram-e.pro`, `a-telegram.org` | question |
@@ -131,23 +139,36 @@ Red is reserved for matches that are almost certainly deliberate. Everything els
 Lure words live in [`extension/data/lures.json`](extension/data/lures.json), cheap zones and
 free hosting in [`extension/data/zones.json`](extension/data/zones.json).
 
-5. Separately, the address is looked up in an extract of the public [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) list.
+5. Separately, the address is looked up in an extract of open lists of known fakes (which lists and why: [`THIRD-PARTY.md`](THIRD-PARTY.md)).
 
 The comparison code lives in [`extension/core/`](extension/core/) and does not depend on the browser.
+
+## Updating the list of fakes
+
+Prepared, but switched off. How it works:
+
+- A scheduled build ([`.github/workflows/update-blocklist.yml`](.github/workflows/update-blocklist.yml)) assembles the list from open sources every six hours, runs the tests and puts the file on a separate `blocklist` branch.
+- The extension downloads that file if an address is set in [`extension/config.js`](extension/config.js). While it is empty, the bundled list is used.
+- What is downloaded is data only, never code. The file is checked strictly: at most 2 MB, every line a site name, a redirect or a non-text response is refused. One bad line rejects the whole file.
+- Only addresses containing the name of a protected site are taken. Real sites, `not_fake` sites and your trusted sites cannot be blocked by the list.
+- An empty, broken or half-shrunk file is not accepted: the previous list stays.
+- The settings page has a switch and a line “List updated: …, entries: …”.
+
+To enable: put the address into `BLOCKLIST_URL`. The `raw.githubusercontent.com`
+server is already allowed in `manifest.json`; another server must be allowed there too.
 
 ## False positives
 
 An extension that closes a normal site gets uninstalled. So the tests require:
 
 - the top 10,000 sites of the [Majestic Million](https://majestic.com/reports/majestic-million) — not a single mark;
-- 124 honest sites with similar names (steamdb.info, streamable.com, tgstat.ru, telegraph.co.uk, discords.com, steampoweredgiraffe.com, python-telegram-bot.org…) — not a single mark;
-- over the full Majestic Million: 0 red, 29 questions.
+- 140 honest sites with similar names (steamdb.info, streamable.com, tgstat.ru, telegraph.co.uk, discords.com, steampoweredkids.com, steampay.com, keeper-wallet.app, python-telegram-bot.org…) — not a single mark;
+- over the full Majestic Million: 28 questions and 1 red — `teiegramin.com`, recorded in the [file of verified exceptions](tests/fixtures/known-fakes-in-popular.txt). Red for any other address in the million counts as a bug.
 
-22 of these 29 addresses were looked up in public sources (the sites themselves
-were not opened): most are fake “Chinese Telegram” download pages and account
-shops, and nothing reliable is known about the rest. None turned out to be
-honest, so none is exempted. The other 7 appeared with the new rules and have
-not been looked up yet.
+All of these addresses were looked up in public sources (the sites themselves
+were not opened): about half are fake “Chinese Telegram” download pages and
+account shops, and nothing reliable is known about the rest. None turned out to
+be honest, so none is exempted.
 
 If Dvoinik flagged an honest site, that is a bug — [please report it](../../issues).
 
@@ -169,6 +190,9 @@ Real scam sites are never opened.
 |---|---|---|
 | Public Suffix List | [publicsuffix.org](https://publicsuffix.org/) | MPL 2.0 |
 | Known fakes | [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) | MIT |
+| Known fakes | [MetaMask eth-phishing-detect](https://github.com/MetaMask/eth-phishing-detect) | DBAD 1.2 |
+| Known fakes | [phishunt.io](https://phishunt.io/) | CC0 1.0 |
+| Known fakes | [Dogino/Discord-Phishing-URLs](https://github.com/Dogino/Discord-Phishing-URLs) | Unlicense |
 | Popular sites (tests only) | [Majestic Million](https://majestic.com/reports/majestic-million) | CC BY 3.0 |
 
 Details in [`THIRD-PARTY.md`](THIRD-PARTY.md).
