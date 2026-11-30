@@ -143,10 +143,11 @@ An extension that closes a normal site gets uninstalled. So the tests require:
 - 124 honest sites with similar names (steamdb.info, streamable.com, tgstat.ru, telegraph.co.uk, discords.com, steampoweredgiraffe.com, python-telegram-bot.org…) — not a single mark;
 - over the full Majestic Million: 0 red, 29 questions.
 
-All 29 addresses were looked up in public sources (the sites themselves were not
-opened): most are fake “Chinese Telegram” download pages and account shops, and
-nothing reliable is known about the rest. None turned out to be honest, so none
-is exempted.
+22 of these 29 addresses were looked up in public sources (the sites themselves
+were not opened): most are fake “Chinese Telegram” download pages and account
+shops, and nothing reliable is known about the rest. None turned out to be
+honest, so none is exempted. The other 7 appeared with the new rules and have
+not been looked up yet.
 
 If Dvoinik flagged an honest site, that is a bug — [please report it](../../issues).
 
