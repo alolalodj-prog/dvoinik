@@ -17,22 +17,24 @@
 #
 # Сами сайты из списков здесь не открываются: скачиваются только файлы списков.
 #
+# В основную ветку сборка ничего не пишет: коммиты там делает только автор.
+#
 # GitHub выключает сборку по расписанию в открытом репозитории, если в нём
-# 60 дней не было активности. Считается ли активностью отправка в ветку
-# blocklist, в документации не сказано. Поэтому раз в месяц сборка обновляет
-# ещё и встроенный список в основной ветке (один коммит в месяц). Если
-# GitHub всё же пришлёт письмо о выключении — сборку нужно включить заново
-# на вкладке Actions.
+# 60 дней не было активности. Чтобы этого не случилось, каждый запуск в
+# конце заново «включает» сам себя через API GitHub — это сбрасывает
+# отсчёт и не создаёт никаких коммитов. Способ общеизвестный, но в
+# документации GitHub он не описан. Если письмо о выключении всё же придёт —
+# сборку нужно включить заново на вкладке Actions.
 name: Список подделок
 
 on:
   schedule:
     - cron: '17 */6 * * *'
-    - cron: '43 4 1 * *'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write # отправка файлов в ветку blocklist
+  actions: write # «включить себя заново», чтобы расписание не уснуло
 
 concurrency:
   group: update-blocklist
@@ -129,18 +131,9 @@ jobs:
           git commit -q -m "Списки подделок: $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" blocklist
 
-      # Раз в месяц: обновить встроенный список в основной ветке.
-      - name: Обновить встроенный список (раз в месяц)
-        if: github.event.schedule == '43 4 1 * *'
-        run: |
-          cp out/blocklist.txt extension/data/blocklist.txt
-          node --test "tests/unit/*.test.js"
-          if git diff --quiet -- extension/data/blocklist.txt; then
-            echo "встроенный список не изменился"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add extension/data/blocklist.txt
-          git commit -q -m "Встроенный список подделок: $(date -u +%Y-%m-%d)"
-          git push -q origin HEAD:${{ github.event.repository.default_branch }}
+      # Не дать расписанию уснуть: см. пояснение в начале файла.
+      - name: Сбросить отсчёт неактивности
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/update-blocklist.yml/enable"
